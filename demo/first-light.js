@@ -262,13 +262,17 @@
     app.fault = { since: null, seen: false, actsAfter: 0 }; app.pendingFinish = null;
     document.querySelectorAll("#chain li").forEach(function (li) { li.classList.remove("lit"); });
     $("ledger").innerHTML = ""; $("evidence").hidden = true; $("evidence-empty").hidden = false;
+    $("session-stop").hidden = false; $("session-evidence").hidden = true; $("session-source").hidden = true;
     $("legend-ecg").hidden = $("legend-poor").hidden = $("th-ecg").hidden = mode !== "recorded";
     $("segment-note").textContent = "";
     app.running = true;
     setBusy(true);
     notice("");
     drawGates(null); drawReadout(); drawPlot();
-    document.querySelector(".stage").scrollIntoView({ block: "start", behavior: "smooth" });
+    $("state").focus({ preventScroll: true });
+    document.querySelector(".stage").scrollIntoView({
+      block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth"
+    });
   }
 
   function finish(reason) {
@@ -290,11 +294,17 @@
     $("ring").dataset.state = "idle";
     $("rate").textContent = "—";
     $("state").textContent = "Session ended" + (reason ? " · " + reason : "");
-    $("why").textContent = "Nothing is being measured. The record below is complete.";
-    if (app.session.frames.length) { evidence(); }
+    const captured = app.session.frames.length > 0;
+    $("why").textContent = captured ? "Nothing is being measured. The record below is complete for this run."
+      : "No frames were captured. Choose a source to try again.";
+    $("session-stop").hidden = true; $("session-source").hidden = false;
+    if (captured) {
+      evidence(reason === "recording complete");
+      $("session-evidence").hidden = false;
+    }
   }
 
-  function evidence() {
+  function evidence(fullRecording) {
     const s = app.session;
     const options = { core_sha256: app.coreSha };
     if (app.mode === "recorded") { options.mode = "recorded-reference"; options.reference = app.reference; options.created = null; }
@@ -330,7 +340,10 @@
     $("selfcheck").dataset.ok = String(ok);
     $("selfcheck").textContent = "Self-check: " + check.integrity + " · " + (check.replay || "not replayed") +
       " · " + check.evaluations + " evaluations rebuilt from the bundle's raw frames.";
-    const name = "first-light-" + options.mode + "-" + (app.mode === "recorded" ? app.recordingName : built.manifest_sha256.slice(0, 8)) + ".zip";
+    const partial = app.mode === "recorded" && !fullRecording;
+    const name = "first-light-" + options.mode + "-" +
+      (app.mode === "recorded" ? app.recordingName : built.manifest_sha256.slice(0, 8)) +
+      (partial ? "-partial" : "") + ".zip";
     const link = $("download");
     if (link.href && link.href.indexOf("blob:") === 0) { URL.revokeObjectURL(link.href); }
     link.href = URL.createObjectURL(new Blob([built.zip], { type: "application/zip" }));
@@ -338,7 +351,9 @@
     $("command").textContent = "python tools/verify_first_light.py " + name +
       (app.mode === "recorded" ? " --source butppg-2.0.0.zip" : "");
     $("bundle-note").textContent = "Manifest SHA-256 " + built.manifest_sha256 + ". " + (app.mode === "recorded"
-      ? "This bundle is deterministic: it should match the committed evidence/first-light/sessions/" + app.recordingName + ".zip byte for byte."
+      ? partial
+        ? "Partial replay: this bundle contains only the frames replayed before you stopped. It does not match the committed full-session ZIP."
+        : "This bundle is deterministic: it should match the committed evidence/first-light/sessions/" + app.recordingName + ".zip byte for byte."
       : "The bundle holds per-frame colour averages only: no image, no audio, no device identifier.");
     $("evidence").hidden = false; $("evidence-empty").hidden = true;
     app.built = built;
@@ -543,6 +558,10 @@
       if (app.mode === "recorded") { startRecorded(); } else { startCamera(app.mode); }
     });
     $("stop").addEventListener("click", function () { finish("ended by you"); });
+    $("session-stop").addEventListener("click", function () {
+      finish("ended by you");
+      ($("session-evidence").hidden ? $("session-source") : $("session-evidence")).focus({ preventScroll: true });
+    });
     $("sound").addEventListener("click", soundToggle);
     $("speed").addEventListener("change", soundNote);
     $("recording").addEventListener("change", recordingNote);

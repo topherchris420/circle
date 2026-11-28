@@ -79,6 +79,9 @@ input[type="number"] { width: 110px; }
 
 .stage { display: grid; grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); gap: 16px; }
 .readout { display: grid; justify-items: center; align-content: start; text-align: center; gap: 4px; }
+.session-controls { justify-content: center; }
+.session-controls .btn { min-height: 44px; }
+#source-title, #evidence-title { scroll-margin-top: 20px; }
 .ring-wrap { padding: 14px 0 10px; }
 .ring { width: 176px; height: 176px; border-radius: 50%; border: 6px solid var(--ink-4); display: grid; place-content: center; justify-items: center;
   will-change: transform; transition: border-color 0.25s, background 0.25s; }

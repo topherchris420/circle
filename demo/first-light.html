@@ -51,7 +51,7 @@
     </ol>
 
     <section class="panel" aria-labelledby="source-title">
-      <h2 id="source-title">Choose a source</h2>
+      <h2 id="source-title" tabindex="-1">Choose a source</h2>
       <div class="modes" role="radiogroup" aria-labelledby="source-title">
         <button type="button" role="radio" aria-checked="true" data-mode="recorded" class="mode">
           <b>Watch a real recording</b>
@@ -110,8 +110,13 @@
         <div class="ring-wrap">
           <div class="ring" id="ring" data-state="idle" aria-hidden="true"><span id="rate">—</span><small>bpm</small></div>
         </div>
-        <p class="state" id="state" role="status" aria-live="polite">Not started</p>
+        <p class="state" id="state" tabindex="-1" role="status" aria-live="polite">Not started</p>
         <p class="why" id="why">Press Start. Nothing is measured until you do.</p>
+        <div class="controls session-controls" aria-label="Session actions">
+          <button type="button" class="btn" id="session-stop" hidden>Finish session</button>
+          <a class="btn primary" id="session-evidence" href="#evidence-title" hidden>Review evidence</a>
+          <a class="btn" id="session-source" href="#source-title" hidden>Choose another source</a>
+        </div>
         <p class="prompt" id="prompt" hidden></p>
         <video id="video" playsinline muted hidden></video>
       </div>
@@ -156,7 +161,7 @@
     </section>
 
     <section class="panel" aria-labelledby="evidence-title">
-      <h2 id="evidence-title">Evidence</h2>
+      <h2 id="evidence-title" tabindex="-1">Evidence</h2>
       <p class="note" id="evidence-empty">When a session ends, its evidence bundle appears here: every raw frame, every
         decision, every feedback command, and their SHA-256 hashes.</p>
       <div id="evidence" hidden>
