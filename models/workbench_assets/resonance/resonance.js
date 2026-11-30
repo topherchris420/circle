@@ -31,7 +31,10 @@
 
   /* ---------------- views ---------------- */
   const views = ["designer", "dashboard", "studio", "visual", "evidence", "phantom", "history"];
+  let currentView = "designer", openDecisionWhenReady = false;
   function showView(name) {
+    currentView = name;
+    if (name !== "evidence") openDecisionWhenReady = false;
     views.forEach((v) => { $("view-" + v).hidden = v !== name; });
     document.querySelectorAll(".view-tab").forEach((b) => b.setAttribute("aria-current", b.dataset.view === name ? "page" : "false"));
     if (location.hash !== "#view-" + name) { history.replaceState(null, "", "#view-" + name); }
@@ -418,10 +421,6 @@
     if (playback.playing) { requestAnimationFrame(frame); rafOn = true; }
     else { rafOn = false; }
   }
-  let currentView = "designer";
-  const origShowView = showView;
-  showView = function (name) { currentView = name; origShowView(name); };
-  document.querySelectorAll(".view-tab").forEach((b) => b.addEventListener("click", () => { currentView = b.dataset.view; }));
   $("play").addEventListener("click", () => playback.toggle());
   $("scrub").addEventListener("input", () => playback.seek(Number($("scrub").value)));
   document.querySelectorAll(".speed button").forEach((b) => b.addEventListener("click", () => {
@@ -502,6 +501,17 @@
   }
 
   /* ---------------- evidence explorer ---------------- */
+  function openFirstDecision() {
+    if (currentView !== "evidence" || !timeline) return;
+    openDecisionWhenReady = false;
+    const list = $("evidence-list");
+    const button = list.querySelector("button[data-decision]") || list.querySelector("button");
+    if (button) button.click();
+  }
+  $("view-evidence").addEventListener("circle:inspect-decision", () => {
+    openDecisionWhenReady = true;
+    openFirstDecision();
+  });
   function buildEvidence() {
     if (!timeline) return;
     const list = $("evidence-list");
@@ -512,8 +522,10 @@
     list.replaceChildren(...entries.map((entry) => {
       const li = node("li");
       const btn = node("button");
+      if (entry.decision) btn.dataset.decision = "";
       btn.append(node("span", entry.kind, "ev-kind"), node("span", fmtTime(entry.t), "ev-t"));
       btn.addEventListener("click", () => {
+        openDecisionWhenReady = false;
         list.querySelectorAll("button").forEach((b) => b.setAttribute("aria-current", "false"));
         btn.setAttribute("aria-current", "true");
         renderEvidenceDetail(entry);
@@ -521,6 +533,7 @@
       li.appendChild(btn); return li;
     }));
     $("evidence-detail").replaceChildren(node("p", "Choose an event on the left.", "quiet"));
+    if (openDecisionWhenReady) openFirstDecision();
   }
   function renderEvidenceDetail(entry) {
     const el = $("evidence-detail");
