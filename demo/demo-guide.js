@@ -17,7 +17,9 @@
     if (!view) { return; }
     const masthead = document.querySelector(".masthead");
     const sticky = masthead && getComputedStyle(masthead).position === "sticky" ? masthead.offsetHeight : 0;
-    window.scrollTo({ top: Math.max(0, view.getBoundingClientRect().top + window.scrollY - sticky - 12), behavior: "smooth" });
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({ top: Math.max(0, view.getBoundingClientRect().top + window.scrollY - sticky - 12),
+      behavior: reduced ? "instant" : "smooth" });
   }
   ready(function () {
     // "Open the evidence": switch views and select the first recorded decision.
@@ -27,12 +29,8 @@
         const name = link.dataset.openView;
         openView(name);
         if (name === "evidence") {
-          const buttons = document.querySelectorAll("#evidence-list button");
-          const decision = Array.prototype.find.call(buttons, function (b) {
-            const kind = b.querySelector(".ev-kind");
-            return kind && kind.textContent.indexOf("eval") !== 0;
-          }) || buttons[0];
-          if (decision) { decision.click(); }
+          $("evidence-title").focus({ preventScroll: true });
+          $("view-evidence").dispatchEvent(new Event("circle:inspect-decision"));
         }
         revealView(name);
       });
