@@ -29,7 +29,7 @@ from urllib.request import Request, urlopen
 
 DEFAULT_URL = "https://topherchris420.github.io/circle/"
 # Every HTML entrypoint the site publishes ("" is the site root, index.html).
-PAGES = ("", "workbench.html", "first-light.html", "first-light-phantom.html")
+PAGES = ("", "workbench.html", "first-light.html", "first-light-phantom.html", "circle-3d-viewer.html")
 # What makes each page the CIRCLE build rather than something else at the same URL: its <title> starts
 # with TITLE_PREFIX and it loads these resources (a directory listing or README that merely names them
 # does not count).
@@ -39,6 +39,7 @@ SIGNATURES = {
     "workbench.html": ("resonance.css", "resonance.js", "demo-shim.js", "demo-data.js"),
     "first-light.html": ("first-light.css", "first-light-core.js", "first-light.js"),
     "first-light-phantom.html": (),
+    "circle-3d-viewer.html": (),
 }
 STAMP = "circle-deploy.json"
 USER_AGENT = "circle-site-check (+https://github.com/topherchris420/circle)"

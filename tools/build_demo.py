@@ -7,6 +7,7 @@ its timeline, and emits a fully offline ``demo/`` directory:
   is drawn from the same recorded data the workbench replays.
 - ``first-light.html``: the physical-sensor demonstration (sources in ``site/``),
   copied unchanged with its real-camera recordings and the optical phantom page.
+- ``circle-3d-viewer.html``: self-contained Rev B hardware illustration from ``diagrams/``.
 - ``workbench.html``: the same Resonance Workbench interface the local
   workbench serves, with a fetch shim serving the recorded data. A visitor can
   play the session back, hear the adaptive audio, watch the visual field, and
@@ -48,6 +49,7 @@ SITE_FILES = ("index.html", "site.css", "site.js")
 FIRST_LIGHT_FILES = ("first-light.html", "first-light.css", "first-light.js", "first-light-core.js",
                      "first-light-phantom.html", "first-light-recording-149055-072.js",
                      "first-light-recording-137025-054.js")
+HARDWARE_VIEWER = ROOT / "diagrams" / "circle-3d-viewer.html"
 SITE_IMAGES = (ROOT / "diagrams" / "resonance-workbench-dashboard.png",)
 WORKBENCH_PAGE = "workbench.html"
 DEMO_SCENARIO = "clean"
@@ -278,9 +280,10 @@ def build_demo(output: Path) -> dict:
         shutil.copyfile(SITE / name, output / name)
     site_html = (output / "index.html").read_text(encoding="utf-8")
     for marker in ('href="' + WORKBENCH_PAGE + '"', 'src="demo-data.js"', 'href="site.css"', 'src="site.js"',
-                   'href="first-light.html"'):
+                   'href="first-light.html"', 'href="circle-3d-viewer.html"'):
         if marker not in site_html:
             raise RuntimeError(f"site entrypoint changed: missing {marker!r}")
+    shutil.copyfile(HARDWARE_VIEWER, output / HARDWARE_VIEWER.name)
     for image in SITE_IMAGES:
         shutil.copyfile(image, output / image.name)
     shutil.copyfile(SOCIAL_CARD, output / "social-card.png")

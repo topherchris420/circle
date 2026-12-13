@@ -1,3 +1,4 @@
+import json
 import unittest
 from pathlib import Path
 import xml.etree.ElementTree as ET
@@ -56,6 +57,14 @@ class DiagramTests(unittest.TestCase):
         self.assertGreater(gif_path.stat().st_size, 10000)
         self.assertTrue(html_path.exists())
         self.assertIn("ENGINEERING REVIEW ONLY", html_path.read_text(encoding="utf-8"))
+
+    def test_offline_viewer_matches_rev_b_footprints(self):
+        from tools.render_3d_animation import placements
+
+        html = (ROOT / "diagrams/circle-3d-viewer.html").read_text(encoding="utf-8")
+        self.assertNotRegex(html, r'(?:src|href)="https?://')
+        data = html.split('<script id="placements" type="application/json">')[1].split("</script>")[0]
+        self.assertEqual(json.loads(data), placements(), "Run tools/render_3d_animation.py")
 
     def test_hardware_animation_exists_and_warns(self):
         text = (ROOT / "diagrams" / "circle-hardware-animation.html").read_text(encoding="utf-8")

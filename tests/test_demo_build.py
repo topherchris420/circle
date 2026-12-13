@@ -72,6 +72,12 @@ class DemoBuildTest(unittest.TestCase):
         workbench = (self.directory / "workbench.html").read_text(encoding="utf-8")
         self.assertIn('href="index.html"', workbench)
 
+    def test_site_ships_offline_hardware_viewer(self):
+        viewer = "circle-3d-viewer.html"
+        source = Path(__file__).resolve().parents[1] / "diagrams" / viewer
+        self.assertIn(f'href="{viewer}"', (self.directory / "index.html").read_text(encoding="utf-8"))
+        self.assertEqual((self.directory / viewer).read_bytes(), source.read_bytes())
+
     def test_site_links_first_light_and_ships_it_unchanged(self):
         site = (self.directory / "index.html").read_text(encoding="utf-8")
         self.assertIn('href="first-light.html"', site)
