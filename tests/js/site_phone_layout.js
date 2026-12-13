@@ -16,9 +16,37 @@ const path = require("path");
 const { chromium, devices } = require("playwright");
 
 const DEMO = path.resolve(__dirname, "..", "..", "demo");
-const PAGES = ["", "workbench.html", "first-light.html", "first-light-phantom.html"];
+const PAGES = ["", "workbench.html", "first-light.html", "first-light-phantom.html", "circle-3d-viewer.html"];
 const PHONES = ["iPhone 13", "Pixel 5"];
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png" };
+
+async function checkSchematic(tab) {
+  await tab.emulateMedia({ reducedMotion: "reduce" });
+  const displayed = () => tab.locator(".marker:visible").count();
+  assert.equal(await displayed(), 5);
+  assert.equal(await tab.locator("#orbit").getAttribute("aria-pressed"), "false");
+  await tab.locator("button.marker").filter({ hasText: "Main board" }).tap();
+  assert.equal(await tab.locator("#title").textContent(), "Main board");
+  await tab.locator("#part").selectOption("U1");
+  assert.match(await tab.locator("#caption").textContent(), /ESP32-S3-WROOM-1-N16R8/);
+  await tab.locator("[data-view=optical]").tap();
+  await tab.locator("#part").selectOption("U101");
+  assert.match(await tab.locator("#caption").textContent(), /MAX30102 · 14 pads/);
+  await tab.locator("#explode").tap();
+  await tab.locator("[data-view=chamber]").tap();
+  await tab.getByRole("button", { name: /Core.*Dual tetrahedron/ }).tap();
+  assert.equal(await tab.locator("#title").textContent(), "Dual tetrahedron");
+  await tab.locator("#labels").tap();
+  await tab.waitForFunction(() => !document.querySelector(".marker:not([hidden])"));
+  await tab.locator("[data-view=isolation]").tap();
+  await tab.locator("#plus").tap();
+  await tab.waitForFunction(() => document.querySelector("#zoom").textContent === "125%");
+  await tab.locator("#reset").tap();
+  await tab.waitForFunction(() => document.querySelector("#zoom").textContent === "100%");
+  assert.equal(await tab.locator("[aria-current=true]").getAttribute("data-view"), "overview");
+  assert.equal(await tab.locator("#explode").getAttribute("aria-pressed"), "false");
+  assert.equal(await displayed(), 5);
+}
 
 function serve() {
   const server = http.createServer((request, response) => {
@@ -37,7 +65,7 @@ function serve() {
 (async () => {
   const server = await serve();
   const base = `http://127.0.0.1:${server.address().port}/circle/`;
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
   const results = [];
   try {
     for (const phone of PHONES) {
@@ -64,6 +92,7 @@ function serve() {
         tab.on("response", (response) => { if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`); });
         await tab.goto(base + page, { waitUntil: "networkidle" });
         await tab.waitForTimeout(500);
+        if (page === "circle-3d-viewer.html") await checkSchematic(tab);
         const layout = await tab.evaluate(() => {
           const viewport = document.documentElement.clientWidth;
           const wide = [...document.querySelectorAll("body *")].filter((element) => {

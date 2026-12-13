@@ -1,0 +1,1021 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CIRCLE · Rev B 3D hardware explorer · Vers3Dynamics</title>
+<style>
+:root {
+  color-scheme: dark;
+  --ink: #eff6f5; --muted: #a1b4b9; --line: #25343a; --signal: #80e4d0; --gold: #ffc58b;
+  --mono: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --gutter: clamp(16px, 3.4vw, 66px);
+  font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+  background: #080e12; color: var(--ink);
+}
+* { box-sizing: border-box }
+body, h1, p { margin: 0 }
+body { display: flex; flex-direction: column; height: 100vh; height: 100dvh; min-height: 570px }
+header, .row, nav, .tools, .foot, button, .wordmark, .switches { display: flex; align-items: center }
+header, .row, .foot { justify-content: space-between; gap: 16px }
+header { padding: 0 var(--gutter); min-height: 66px; border-bottom: 1px solid var(--line) }
+.wordmark { font-size: 16px; font-weight: 650; letter-spacing: .18em; gap: 12px }
+.wordmark::before { content: ""; width: 15px; height: 15px; border: 4px solid var(--signal); border-radius: 50% }
+.rev, .meta, .warning, .marker small { font: 12px/1.45 var(--mono); letter-spacing: .05em }
+.rev { border-left: 1px solid #425258; padding-left: 15px; color: var(--muted) }
+.warning { color: var(--gold); font-size: 11px }
+.warning span { color: var(--muted); margin-left: 18px; letter-spacing: 0; font: 13px Arial, sans-serif }
+main { flex: 1; min-height: 0; display: flex; flex-direction: column; background:
+  radial-gradient(ellipse at 38% 50%, #14262d 0, #0c161c 55%, #080e12 88%) }
+.row { padding: clamp(12px, 2.8vh, 36px) var(--gutter) 4px }
+h1 { font-size: clamp(25px, 2.25vw, 40px); letter-spacing: -.035em; line-height: 1.15; font-weight: 500 }
+#caption { margin-top: 6px; max-width: 65ch; color: #b4c5c9; font-size: 14px; text-wrap: pretty }
+button, select { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; font-size: 14px }
+button { justify-content: center; gap: 8px; white-space: nowrap; border-radius: 7px; min-height: 42px; padding: 0 13px }
+button:hover, select:hover { background-color: #213239 }
+button[aria-pressed=true], button[aria-current=true] { color: var(--signal); background: #163530 }
+:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px }
+.tools, .switches { gap: 3px; flex-shrink: 0 }
+.tools { border: 1px solid #2c4047; background: #0b151b; border-radius: 11px; padding: 3px; color: #cfdbde }
+svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.55; stroke-linecap: round; stroke-linejoin: round }
+select { font-size: 13px; border-left: 1px solid var(--line); padding: 0 8px; height: 36px; background: #0b151b }
+#stage { flex: 1; min-height: 0; position: relative; overflow: hidden }
+canvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; outline-offset: -3px !important }
+canvas:active { cursor: grabbing }
+#stage[data-optics=crt] canvas { filter: sepia(.65) hue-rotate(85deg) contrast(1.25) }
+#stage[data-optics=crt]::after { content:""; position: absolute; inset:0; background: repeating-linear-gradient(transparent 0 3px,#0004 3px 4px); pointer-events:none }
+#stage[data-optics=nvg] canvas { filter: sepia(1) hue-rotate(65deg) saturate(3) contrast(1.15) }
+#stage[data-optics=flir] canvas { filter: contrast(1.35) hue-rotate(230deg) saturate(2) }
+#stage[data-optics=noir] canvas { filter: grayscale(1) contrast(1.24) }
+.marker { position:absolute; display:block; padding: 4px 0; min-height: 44px; text-align: left; color: #f4faf9;
+  font-weight: 500; font-size: clamp(14px, 1.14vw, 20px); text-shadow: 0 1px 4px #03090c,0 0 9px #03090c }
+.marker[hidden] { display:none }
+.marker small { display:block; color:var(--color); margin-top:2px; font-size:clamp(11px, .9vw, 15px); letter-spacing: 0 }
+.marker.backed { background:#081216de; box-shadow:0 0 0 5px #081216de; border-radius:3px }
+button.marker:hover { background: #091216bf; color: var(--color) }
+.foot { padding: 0 var(--gutter) 14px; color: var(--muted); font-size: 13px }
+#part { border:1px solid #345052; background:#101f25; border-radius:7px; width:min(32vw,245px); height:40px; color:var(--signal) }
+#part[hidden] { display:none }
+.meta { color:#99b0b6; font-size:11px }
+.switches button { min-width:42px; padding:0; color:#d7e4e5 }
+.switches #zoom { font: 12px var(--mono); min-width: 52px }
+nav { border-top:1px solid var(--line); padding:14px var(--gutter); justify-content:center; gap:clamp(3px, 1.2vw, 24px) }
+nav button { padding: 0 clamp(10px, 1.5vw, 32px); gap:11px; height:52px; color:#b4c6ca }
+nav svg { width:23px; height:23px; stroke-width:1.4 }
+nav button[aria-current=true] { box-shadow: inset 0 0 0 1px #2b564d }
+dialog { background:#101e24; color:var(--ink); max-width:min(480px, 92vw); padding:24px; border:1px solid #3d555c; border-radius:16px }
+dialog::backdrop { background:#03080bc9 }
+dialog h2 { margin:0; font-size:22px }
+dialog p { margin:12px 0; color:#bccdd2 }
+dialog button { margin-left:auto; background: #21373a }
+@media(max-width: 1000px) {
+  .tools button { padding:0 9px }
+  .warning span { display:block; text-align:right; margin:2px 0 0; font-size:12px }
+  nav button { padding: 0 9px; gap:7px }
+  .meta { display:none }
+}
+@media(max-width:800px) {
+  .row { align-items:flex-start; flex-direction:column; gap:10px; padding-top:14px }
+  .tools { background:transparent; border:0; padding:0; width:100%; justify-content:space-between }
+  .tools button { padding:0 8px; min-height:40px; font-size:13px; gap:5px }
+  .tools select { background:transparent; padding:0 3px; font-size:12px }
+  .tools option { background:#0b151b }
+  nav { gap:4px; padding:8px; justify-content:space-between }
+  nav button { padding:4px 2px; flex:1; height:54px; font-size:12px; gap:4px; flex-direction:column }
+  nav svg { width:21px; height:21px }
+  .marker { font-size:13px }
+  .marker small { font-size:10px }
+  .foot { padding:0 10px 3px var(--gutter); gap:0; font-size:12px }
+  .desktop { display:none }
+  header { min-height:60px }
+  h1 { font-size:24px }
+  #caption { margin-top:3px; font-size:13px }
+}
+@media(max-width:580px) {
+  body { min-height:735px }
+  .wordmark { font-size:14px; gap:8px; letter-spacing:.12em; flex-wrap:wrap; max-width:110px }
+  .wordmark::before { width:12px; height:12px; border-width:3px }
+  .rev { font-size:10px; border:0; padding:0 0 0 29px; margin-top:-8px }
+  .warning { font-size:10px; text-align:right; letter-spacing:0 }
+  .warning span { font-size:11px; max-width:200px }
+  .switches { gap:0 }
+  .tools button { padding: 0 6px }
+  .tools svg { width:16px }
+  .tools select { max-width:75px }
+  nav button { font-size:11px }
+  #caption { min-height:38px }
+}
+@media(max-width:365px) {
+  :root { --gutter:10px }
+  .tools button { padding:0 4px; font-size:12px }
+  .tools svg { display:none }
+  nav { gap:0; padding:6px 2px }
+  nav button { font-size:10px }
+  .switches button { min-width:36px }
+  .warning span { max-width:175px }
+}
+@media(max-height:500px) and (min-width:581px) {
+  body { min-height:500px }
+  header { min-height:46px }
+  .row { flex-direction:row; align-items:center; padding-top:8px }
+  .tools { width:auto }
+  .tools button { font-size:0; gap:0 }
+  nav button { height:42px; flex-direction:row }
+  nav { padding:5px }
+  .foot { padding-bottom:0 }
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="wordmark">CIRCLE <span class="rev">REV B<span class="desktop"> / 3D SCHEMATIC</span></span></div>
+  <div class="warning">ENGINEERING REVIEW ONLY <span>Unbuilt. No fabrication or human connection.</span></div>
+</header>
+<main>
+  <div class="row">
+    <div aria-live="polite"><h1 id="title">System overview</h1><p id="caption"></p></div>
+    <div class="tools" role="group" aria-label="Display controls">
+      <button id="orbit" aria-label="Orbit" aria-pressed="false" title="Rotate the view (Space)">
+        <svg viewBox="0 0 24 24"><path d="M9 6C-2 8-1 17 12 17s14-9 3-11M5 14l4 3-4 3"/><circle cx="12" cy="10" r="3"/></svg>Orbit</button>
+      <button id="explode" aria-label="Explode" aria-pressed="false" title="Separate the parts (E)">
+        <svg viewBox="0 0 24 24"><path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg>Explode</button>
+      <button id="labels" aria-label="Labels" aria-pressed="true" title="Show annotations (D)">
+        <svg viewBox="0 0 24 24"><path d="m9 15 7-8h6"/><circle cx="6" cy="17" r="3"/></svg>Labels</button>
+      <select id="optics" aria-label="Display filter" title="Illustrative filters only (1–5)">
+        <option value="normal">Normal</option><option value="crt">CRT</option><option value="nvg">NVG</option>
+        <option value="flir">FLIR</option><option value="noir">Noir</option>
+      </select>
+    </div>
+  </div>
+  <div id="stage">
+    <canvas tabindex="0" aria-label="3D model. Rotate with arrow keys, zoom with plus or minus, reset with R. Choose a close-up below.">
+      Rev B main board and optical head, with a separate nested-sphere chamber concept.
+    </canvas>
+    <noscript>Enable JavaScript to explore the schematic.</noscript>
+  </div>
+  <div class="foot">
+    <select id="part" aria-label="Find a component" hidden></select>
+    <p id="hint">Drag to rotate<span class="desktop"> &nbsp; · &nbsp; Scroll to zoom &nbsp; · &nbsp; Shift-drag to pan</span></p>
+    <span class="meta" id="angles"></span>
+    <div class="switches" role="group" aria-label="Camera">
+      <button id="minus" aria-label="Zoom out" title="Zoom out (−)"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+      <button id="zoom" aria-label="Fit view" title="Fit this view">100%</button>
+      <button id="plus" aria-label="Zoom in" title="Zoom in (+)"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
+      <button id="reset" aria-label="Reset all" title="Reset all (R)"><svg viewBox="0 0 24 24"><path d="M4 9a8.5 8.5 0 1 1 0 6M4 3v6h6"/></svg></button>
+      <button id="help" aria-label="Guide and shortcuts" title="Guide and shortcuts"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9c0-4 7-4 6 0-.4 2.3-3 2.3-3 5m0 3v.1"/></svg></button>
+    </div>
+  </div>
+</main>
+<nav aria-label="Inspect hardware">
+  <button data-view="overview" aria-current="true"><svg viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7zm0 20V12l9-5M3 7l9 5"/></svg>Overview</button>
+  <button data-view="main"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"/></svg><span>Main<span class="desktop"> board</span></span></button>
+  <button data-view="optical"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="12" cy="12" r="4"/><path d="M5 8h.1M19 8h.1"/></svg><span>Optical<span class="desktop"> head</span></span></button>
+  <button data-view="isolation"><svg viewBox="0 0 24 24"><path d="M2 12h6m8 0h6M8 5v14M16 5v14m-4-17v20"/></svg>Isolation</button>
+  <button data-view="chamber"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="5" ry="10"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(-25 12 12)"/></svg>Chamber</button>
+  <button data-view="core"><svg viewBox="0 0 24 24"><path d="M12 2 2 17h20zM12 22 2 7h20z"/></svg>Core</button>
+</nav>
+<dialog id="guide" aria-labelledby="guide-title">
+  <h2 id="guide-title">Inspect the design</h2>
+  <p>Select a view below. In Main and Optical, tap a part or use the parts list to see its KiCad reference, value, pad count and center in millimeters. Drag to orbit, shift-drag to pan, or pinch with two fingers to pan and zoom. Select the zoom percentage to fit the current view.</p>
+  <p>Use the arrow keys to rotate, + and − to zoom, Space for orbit, E to separate parts, D for labels, C to cycle views, R to reset and 1–5 for display filters.</p>
+  <p>Board outlines and component centers follow the Rev B KiCad layouts. Package shapes, heights, finishes and markings are illustrative. The chamber uses a separate scale. Exploded spacing is for inspection only.</p>
+  <p>Filters are visual effects. No telemetry, measured isolation or physical response is shown. The boards remain unrouted and the chamber is a concept.</p>
+  <form method="dialog"><button>Close</button></form>
+</dialog>
+<script id="placements" type="application/json">
+{"main":[["J1","USB4125-GF-A",5.0,27.5,[[-2.5,1.5,0.75,0.3],[-2.5,0.5,0.75,0.3],[-2.5,-0.5,0.75,0.3],[-2.5,-1.5,0.75,0.3],[2.5,1.5,0.75,0.3],[2.5,0.5,0.75,0.3],[2.5,-0.5,0.75,0.3],[2.5,-1.5,0.75,0.3],[0.0,3.5,1.4,1.4,0.9,1],[0.0,-3.5,1.4,1.4,0.9,1]]],
+    ["J2","LIPO_1S_NTC",12.0,7.0,[[-2.0,0.0,1.3,1.3,0.8,0],[0.0,0.0,1.3,1.3,0.8,1],[2.0,0.0,1.3,1.3,0.8,1]]],
+    ["F1","USB_INPUT_FUSE",14.0,20.0,[[-0.85,0.0,0.55,0.75],[0.85,0.0,0.55,0.75]]],
+    ["U2","BQ24074RGTR",18.0,18.0,[[-1.4,-0.75,0.45,0.2],[-1.4,-0.25,0.45,0.2],[-1.4,0.25,0.45,0.2],[-1.4,0.75,0.45,0.2],[-0.75,1.4,0.2,0.45],[-0.25,1.4,0.2,0.45],[0.25,1.4,0.2,0.45],[0.75,1.4,0.2,0.45],[1.4,0.75,0.45,0.2],[1.4,0.25,0.45,0.2],[1.4,-0.25,0.45,0.2],[1.4,-0.75,0.45,0.2],[0.75,-1.4,0.2,0.45],[0.25,-1.4,0.2,0.45],[-0.25,-1.4,0.2,0.45],[-0.75,-1.4,0.2,0.45],[0.0,0.0,1.2,1.2]]],
+    ["U3","TPS63070RNMR",18.0,28.0,[[-1.2,-0.75,0.35,0.18],[-1.2,-0.25,0.35,0.18],[-1.2,0.25,0.35,0.18],[-1.2,0.75,0.35,0.18],[-0.75,1.2,0.18,0.35],[-0.25,1.2,0.18,0.35],[0.25,1.2,0.18,0.35],[0.75,1.2,0.18,0.35],[1.2,0.75,0.35,0.18],[1.2,0.25,0.35,0.18],[1.2,-0.25,0.35,0.18],[1.2,-0.75,0.35,0.18],[0.5,-1.2,0.18,0.35],[0.0,-1.2,0.18,0.35],[-0.5,-1.2,0.18,0.35],[0.0,0.0,0.9,1.1]]],
+    ["L1","1.5uH",24.0,28.0,[[-1.2,0.0,0.9,1.4],[1.2,0.0,0.9,1.4]]],
+    ["U1","ESP32-S3-WROOM-1-N16R8",46.0,24.0,[[-8.75,-12.7,1.3,0.65],[-8.75,-11.43,1.3,0.65],[-8.75,-10.16,1.3,0.65],[-8.75,-8.89,1.3,0.65],[-8.75,-7.62,1.3,0.65],[-8.75,-6.35,1.3,0.65],[-8.75,-5.08,1.3,0.65],[-8.75,-3.81,1.3,0.65],[-8.75,-2.54,1.3,0.65],[-8.75,-1.27,1.3,0.65],[-8.75,0.0,1.3,0.65],[-8.75,1.27,1.3,0.65],[-8.75,2.54,1.3,0.65],[-8.75,3.81,1.3,0.65],[-8.75,5.08,1.3,0.65],[-8.75,6.35,1.3,0.65],[-8.75,7.62,1.3,0.65],[-8.75,8.89,1.3,0.65],[-8.75,10.16,1.3,0.65],[-8.75,11.43,1.3,0.65],[-8.75,12.7,1.3,0.65],[8.75,10.16,1.3,0.65],[8.75,8.89,1.3,0.65],[8.75,7.62,1.3,0.65],[8.75,6.35,1.3,0.65],[8.75,5.08,1.3,0.65],[8.75,3.81,1.3,0.65],[8.75,2.54,1.3,0.65],[8.75,1.27,1.3,0.65],[8.75,0.0,1.3,0.65],[8.75,-1.27,1.3,0.65],[8.75,-2.54,1.3,0.65],[8.75,-3.81,1.3,0.65],[8.75,-5.08,1.3,0.65],[8.75,-6.35,1.3,0.65],[8.75,-7.62,1.3,0.65],[8.75,-8.89,1.3,0.65],[8.75,-10.16,1.3,0.65],[8.75,-11.43,1.3,0.65],[8.75,-12.7,1.3,0.65],[0.0,0.0,4.5,4.5]]],
+    ["U30","ISOW7742DWER",71.0,27.5,[[-4.75,-4.445,1.3,0.45],[-4.75,-3.175,1.3,0.45],[-4.75,-1.905,1.3,0.45],[-4.75,-0.635,1.3,0.45],[-4.75,0.635,1.3,0.45],[-4.75,1.905,1.3,0.45],[-4.75,3.175,1.3,0.45],[-4.75,4.445,1.3,0.45],[4.75,4.445,1.3,0.45],[4.75,3.175,1.3,0.45],[4.75,1.905,1.3,0.45],[4.75,0.635,1.3,0.45],[4.75,-0.635,1.3,0.45],[4.75,-1.905,1.3,0.45],[4.75,-3.175,1.3,0.45],[4.75,-4.445,1.3,0.45]]],
+    ["J30","SYNC_IN_BNC",80.0,14.0,[[-0.0,-0.0,1.5,1.5,0.9,1],[2.54,-2.54,1.7,1.7,1.1,1],[-2.54,-2.54,1.7,1.7,1.1,1]]],
+    ["J31","SYNC_OUT_BNC",80.0,41.0,[[-0.0,-0.0,1.5,1.5,0.9,1],[2.54,-2.54,1.7,1.7,1.1,1],[-2.54,-2.54,1.7,1.7,1.1,1]]],
+    ["J10","EDA_ELECTRODES",6.0,46.0,[[-3.0,-0.0,1.3,1.3,0.8,0],[-1.0,-0.0,1.3,1.3,0.8,1],[1.0,-0.0,1.3,1.3,0.8,1],[3.0,-0.0,1.3,1.3,0.8,1]]],
+    ["K1","AQY212GS",16.0,44.0,[[-2.2,-1.27,1.1,0.42],[2.2,-1.27,1.1,0.42],[-2.2,1.27,1.1,0.42],[2.2,1.27,1.1,0.42]]],
+    ["K2","AQY212GS",22.0,44.0,[[-2.2,-1.27,1.1,0.42],[2.2,-1.27,1.1,0.42],[-2.2,1.27,1.1,0.42],[2.2,1.27,1.1,0.42]]],
+    ["R_EDA_A1","49.9k",13.5,49.0,[[-0.7,0.0,0.55,0.65],[0.7,0.0,0.55,0.65]]],
+    ["R_EDA_A2","49.9k",17.5,49.0,[[-0.7,0.0,0.55,0.65],[0.7,0.0,0.55,0.65]]],
+    ["R_EDA_B1","49.9k",21.5,49.0,[[-0.7,0.0,0.55,0.65],[0.7,0.0,0.55,0.65]]],
+    ["R_EDA_B2","49.9k",25.5,49.0,[[-0.7,0.0,0.55,0.65],[0.7,0.0,0.55,0.65]]],
+    ["U10","ADS1220",29.0,44.0,[[-2.2,-2.275,0.85,0.25],[2.2,-2.275,0.85,0.25],[-2.2,-1.625,0.85,0.25],[2.2,-1.625,0.85,0.25],[-2.2,-0.975,0.85,0.25],[2.2,-0.975,0.85,0.25],[-2.2,-0.325,0.85,0.25],[2.2,-0.325,0.85,0.25],[-2.2,0.325,0.85,0.25],[2.2,0.325,0.85,0.25],[-2.2,0.975,0.85,0.25],[2.2,0.975,0.85,0.25],[-2.2,1.625,0.85,0.25],[2.2,1.625,0.85,0.25],[-2.2,2.275,0.85,0.25],[2.2,2.275,0.85,0.25]]],
+    ["U11","OPA2192",35.0,44.0,[[-1.95,-1.905,1.1,0.42],[1.95,-1.905,1.1,0.42],[-1.95,-0.635,1.1,0.42],[1.95,-0.635,1.1,0.42],[-1.95,0.635,1.1,0.42],[1.95,0.635,1.1,0.42],[-1.95,1.905,1.1,0.42],[1.95,1.905,1.1,0.42]]],
+    ["U12","REF5020",41.0,44.0,[[-1.95,-1.905,1.1,0.42],[1.95,-1.905,1.1,0.42],[-1.95,-0.635,1.1,0.42],[1.95,-0.635,1.1,0.42],[-1.95,0.635,1.1,0.42],[1.95,0.635,1.1,0.42],[-1.95,1.905,1.1,0.42],[1.95,1.905,1.1,0.42]]],
+    ["U4","TPS3700",25.0,14.0,[[-1.05,-0.95,0.4,0.65],[-1.05,0.0,0.4,0.65],[-1.05,0.95,0.4,0.65],[1.05,-0.95,0.4,0.65],[1.05,0.0,0.4,0.65],[1.05,0.95,0.4,0.65]]],
+    ["U5","TPS3700",25.0,20.0,[[-1.05,-0.95,0.4,0.65],[-1.05,0.0,0.4,0.65],[-1.05,0.95,0.4,0.65],[1.05,-0.95,0.4,0.65],[1.05,0.0,0.4,0.65],[1.05,0.95,0.4,0.65]]],
+    ["U13","TPS3700",29.5,50.0,[[-1.05,-0.95,0.4,0.65],[-1.05,0.0,0.4,0.65],[-1.05,0.95,0.4,0.65],[1.05,-0.95,0.4,0.65],[1.05,0.0,0.4,0.65],[1.05,0.95,0.4,0.65]]],
+    ["U14","SN74LVC1G08",34.5,50.0,[[-1.05,-0.95,0.4,0.65],[-1.05,0.0,0.4,0.65],[-1.05,0.95,0.4,0.65],[1.05,-0.95,0.4,0.65],[1.05,0.0,0.4,0.65]]],
+    ["U15","SN74LVC1G08",39.0,50.0,[[-1.05,-0.95,0.4,0.65],[-1.05,0.0,0.4,0.65],[-1.05,0.95,0.4,0.65],[1.05,-0.95,0.4,0.65],[1.05,0.0,0.4,0.65]]],
+    ["Q1","SD_SW",20.0,8.0,[[-1.05,-0.95,0.4,0.65],[-1.05,0.0,0.4,0.65],[-1.05,0.95,0.4,0.65],[1.05,-0.95,0.4,0.65],[1.05,0.0,0.4,0.65],[1.05,0.95,0.4,0.65]]],
+    ["Q2","PPG_LED_SW",25.0,8.0,[[-1.05,-0.95,0.4,0.65],[-1.05,0.0,0.4,0.65],[-1.05,0.95,0.4,0.65],[1.05,-0.95,0.4,0.65],[1.05,0.0,0.4,0.65],[1.05,0.95,0.4,0.65]]],
+    ["Q3","HAPTIC_SW",30.0,8.0,[[-1.05,-0.95,0.4,0.65],[-1.05,0.0,0.4,0.65],[-1.05,0.95,0.4,0.65],[1.05,-0.95,0.4,0.65],[1.05,0.0,0.4,0.65],[1.05,0.95,0.4,0.65]]],
+    ["Q4","ISO_SW",20.0,13.0,[[-1.05,-0.95,0.4,0.65],[-1.05,0.0,0.4,0.65],[-1.05,0.95,0.4,0.65],[1.05,-0.95,0.4,0.65],[1.05,0.0,0.4,0.65],[1.05,0.95,0.4,0.65]]],
+    ["Q5","EXP_SW",30.0,13.0,[[-1.05,-0.95,0.4,0.65],[-1.05,0.0,0.4,0.65],[-1.05,0.95,0.4,0.65],[1.05,-0.95,0.4,0.65],[1.05,0.0,0.4,0.65],[1.05,0.95,0.4,0.65]]],
+    ["Q7","EDA_SW",30.0,18.0,[[-1.05,-0.95,0.4,0.65],[-1.05,0.0,0.4,0.65],[-1.05,0.95,0.4,0.65],[1.05,-0.95,0.4,0.65],[1.05,0.0,0.4,0.65],[1.05,0.95,0.4,0.65]]],
+    ["U6","MCP23017",35.0,32.0,[[-3.75,-8.255,1.1,0.42],[3.75,-8.255,1.1,0.42],[-3.75,-6.985,1.1,0.42],[3.75,-6.985,1.1,0.42],[-3.75,-5.715,1.1,0.42],[3.75,-5.715,1.1,0.42],[-3.75,-4.445,1.1,0.42],[3.75,-4.445,1.1,0.42],[-3.75,-3.175,1.1,0.42],[3.75,-3.175,1.1,0.42],[-3.75,-1.905,1.1,0.42],[3.75,-1.905,1.1,0.42],[-3.75,-0.635,1.1,0.42],[3.75,-0.635,1.1,0.42],[-3.75,0.635,1.1,0.42],[3.75,0.635,1.1,0.42],[-3.75,1.905,1.1,0.42],[3.75,1.905,1.1,0.42],[-3.75,3.175,1.1,0.42],[3.75,3.175,1.1,0.42],[-3.75,4.445,1.1,0.42],[3.75,4.445,1.1,0.42],[-3.75,5.715,1.1,0.42],[3.75,5.715,1.1,0.42],[-3.75,6.985,1.1,0.42],[3.75,6.985,1.1,0.42],[-3.75,8.255,1.1,0.42],[3.75,8.255,1.1,0.42]]],
+    ["U20","ICM-42688-P",58.0,14.0,[[-1.5,-2.75,0.85,0.25],[1.5,-2.75,0.85,0.25],[-1.5,-2.25,0.85,0.25],[1.5,-2.25,0.85,0.25],[-1.5,-1.75,0.85,0.25],[1.5,-1.75,0.85,0.25],[-1.5,-1.25,0.85,0.25],[1.5,-1.25,0.85,0.25],[-1.5,-0.75,0.85,0.25],[1.5,-0.75,0.85,0.25],[-1.5,-0.25,0.85,0.25],[1.5,-0.25,0.85,0.25],[-1.5,0.25,0.85,0.25],[1.5,0.25,0.85,0.25],[-1.5,0.75,0.85,0.25],[1.5,0.75,0.85,0.25],[-1.5,1.25,0.85,0.25],[1.5,1.25,0.85,0.25],[-1.5,1.75,0.85,0.25],[1.5,1.75,0.85,0.25],[-1.5,2.25,0.85,0.25],[1.5,2.25,0.85,0.25],[-1.5,2.75,0.85,0.25],[1.5,2.75,0.85,0.25]]],
+    ["U40","DRV2605L",58.0,22.0,[[-1.5,-1.0,0.85,0.25],[1.5,-1.0,0.85,0.25],[-1.5,-0.5,0.85,0.25],[1.5,-0.5,0.85,0.25],[-1.5,0.0,0.85,0.25],[1.5,0.0,0.85,0.25],[-1.5,0.5,0.85,0.25],[1.5,0.5,0.85,0.25],[-1.5,1.0,0.85,0.25],[1.5,1.0,0.85,0.25]]],
+    ["U41","TLV3201",58.0,28.0,[[-1.05,-0.95,0.4,0.65],[-1.05,0.0,0.4,0.65],[-1.05,0.95,0.4,0.65],[1.05,-0.95,0.4,0.65],[1.05,0.0,0.4,0.65]]],
+    ["J20","PPG_HEAD",45.0,48.0,[[-5.6,0.0,1.2,1.2,0.7,1],[-4.2,0.0,1.2,1.2,0.7,1],[-2.8,0.0,1.2,1.2,0.7,1],[-1.4,0.0,1.2,1.2,0.7,1],[0.0,0.0,1.2,1.2,0.7,1],[1.4,0.0,1.2,1.2,0.7,1],[2.8,0.0,1.2,1.2,0.7,1],[4.2,0.0,1.2,1.2,0.7,1],[5.6,0.0,1.2,1.2,0.7,1]]],
+    ["J21","MICROSD",60.0,48.0,[[-4.55,0.0,1.1,1.1,0.65,1],[-3.25,0.0,1.1,1.1,0.65,1],[-1.95,0.0,1.1,1.1,0.65,1],[-0.65,0.0,1.1,1.1,0.65,1],[0.65,0.0,1.1,1.1,0.65,1],[1.95,0.0,1.1,1.1,0.65,1],[3.25,0.0,1.1,1.1,0.65,1],[4.55,0.0,1.1,1.1,0.65,1]]],
+    ["J40","HAPTIC",36.0,7.0,[[-1.8,0.0,1.3,1.3,0.8,1],[0.0,0.0,1.3,1.3,0.8,1],[1.8,0.0,1.3,1.3,0.8,1]]],
+    ["J41","INT_EXP",44.0,7.0,[[-2.7,0.0,1.3,1.3,0.8,1],[-0.9,0.0,1.3,1.3,0.8,1],[0.9,0.0,1.3,1.3,0.8,1],[2.7,0.0,1.3,1.3,0.8,1]]],
+    ["J42","EXT_EXP",53.0,7.0,[[-3.6,0.0,1.3,1.3,0.8,1],[-1.8,0.0,1.3,1.3,0.8,1],[0.0,0.0,1.3,1.3,0.8,1],[1.8,0.0,1.3,1.3,0.8,1],[3.6,0.0,1.3,1.3,0.8,1]]],
+    ["J11","CAL_INJ",11.0,40.0,[[-0.9,0.0,1.3,1.3,0.8,1],[0.9,0.0,1.3,1.3,0.8,1]]],
+    ["S1","BOOT",35.0,14.0,[[-0.7,0.0,0.55,0.65],[0.7,0.0,0.55,0.65]]],
+    ["S2","RESET",35.0,18.0,[[-0.7,0.0,0.55,0.65],[0.7,0.0,0.55,0.65]]],
+    ["S20","SAFE_EJECT",58.0,36.0,[[-0.7,0.0,0.55,0.65],[0.7,0.0,0.55,0.65]]],
+    ["R1","22R",10.0,24.2,[[-0.7,0.0,0.55,0.65],[0.7,0.0,0.55,0.65]]],
+    ["R2","22R",10.0,26.4,[[-0.7,0.0,0.55,0.65],[0.7,0.0,0.55,0.65]]],
+    ["R3","22R",10.0,28.6,[[-0.7,0.0,0.55,0.65],[0.7,0.0,0.55,0.65]]],
+    ["R4","22R",10.0,30.8,[[-0.7,0.0,0.55,0.65],[0.7,0.0,0.55,0.65]]],
+    ["RSD1","33R",64.0,8.4,[[-0.7,0.0,0.55,0.65],[0.7,0.0,0.55,0.65]]],
+    ["RSD2","33R",64.0,10.8,[[-0.7,0.0,0.55,0.65],[0.7,0.0,0.55,0.65]]],
+    ["RSD3","33R",64.0,13.2,[[-0.7,0.0,0.55,0.65],[0.7,0.0,0.55,0.65]]],
+    ["RSD4","33R",64.0,15.6,[[-0.7,0.0,0.55,0.65],[0.7,0.0,0.55,0.65]]],
+    ["RSD5","33R",64.0,18.0,[[-0.7,0.0,0.55,0.65],[0.7,0.0,0.55,0.65]]],
+    ["RSD6","33R",64.0,20.4,[[-0.7,0.0,0.55,0.65],[0.7,0.0,0.55,0.65]]],
+    ["RSH1","0.1R",11.2,34.0,[[-0.7,0.0,0.55,0.65],[0.7,0.0,0.55,0.65]]],
+    ["RSH2","0.1R",14.4,34.0,[[-0.7,0.0,0.55,0.65],[0.7,0.0,0.55,0.65]]],
+    ["RSH3","0.1R",17.6,34.0,[[-0.7,0.0,0.55,0.65],[0.7,0.0,0.55,0.65]]],
+    ["RSH4","0.1R",20.8,34.0,[[-0.7,0.0,0.55,0.65],[0.7,0.0,0.55,0.65]]],
+    ["RSH5","0.1R",24.0,34.0,[[-0.7,0.0,0.55,0.65],[0.7,0.0,0.55,0.65]]],
+    ["RSH6","0.1R",27.2,34.0,[[-0.7,0.0,0.55,0.65],[0.7,0.0,0.55,0.65]]],
+    ["JP1","JUMPER",11.2,38.0,[[-0.7,0.0,0.55,0.65],[0.7,0.0,0.55,0.65]]],
+    ["JP2","JUMPER",14.4,38.0,[[-0.7,0.0,0.55,0.65],[0.7,0.0,0.55,0.65]]],
+    ["JP3","JUMPER",17.6,38.0,[[-0.7,0.0,0.55,0.65],[0.7,0.0,0.55,0.65]]],
+    ["JP4","JUMPER",20.8,38.0,[[-0.7,0.0,0.55,0.65],[0.7,0.0,0.55,0.65]]],
+    ["JP5","JUMPER",24.0,38.0,[[-0.7,0.0,0.55,0.65],[0.7,0.0,0.55,0.65]]],
+    ["JP6","JUMPER",27.2,38.0,[[-0.7,0.0,0.55,0.65],[0.7,0.0,0.55,0.65]]],
+    ["D1","TPD4E05U06",10.0,16.0,[[-1.05,-0.95,0.4,0.65],[-1.05,0.0,0.4,0.65],[-1.05,0.95,0.4,0.65],[1.05,-0.95,0.4,0.65],[1.05,0.0,0.4,0.65],[1.05,0.95,0.4,0.65]]],
+    ["D20","ESD",47.0,42.0,[[-1.05,-0.95,0.4,0.65],[-1.05,0.0,0.4,0.65],[-1.05,0.95,0.4,0.65],[1.05,-0.95,0.4,0.65],[1.05,0.0,0.4,0.65],[1.05,0.95,0.4,0.65]]],
+    ["D21","ESD",59.0,42.0,[[-1.05,-0.95,0.4,0.65],[-1.05,0.0,0.4,0.65],[-1.05,0.95,0.4,0.65],[1.05,-0.95,0.4,0.65],[1.05,0.0,0.4,0.65],[1.05,0.95,0.4,0.65]]],
+    ["D30","ESD_ISO",78.0,48.0,[[-1.05,-0.95,0.4,0.65],[-1.05,0.0,0.4,0.65],[1.05,-0.95,0.4,0.65]]],
+    ["U31","TTL_COMP",78.0,22.0,[[-1.05,-0.95,0.4,0.65],[-1.05,0.0,0.4,0.65],[-1.05,0.95,0.4,0.65],[1.05,-0.95,0.4,0.65],[1.05,0.0,0.4,0.65]]],
+    ["Q30","BSS138",78.0,32.0,[[-1.05,-0.95,0.4,0.65],[-1.05,0.0,0.4,0.65],[1.05,-0.95,0.4,0.65]]],
+    ["TP1","TESTPOINT",8.0,3.5,[[0.0,0.0,0.8,0.8]]],
+    ["TP2","TESTPOINT",11.6,3.5,[[0.0,0.0,0.8,0.8]]],
+    ["TP3","TESTPOINT",15.2,3.5,[[0.0,0.0,0.8,0.8]]],
+    ["TP4","TESTPOINT",18.8,3.5,[[0.0,0.0,0.8,0.8]]],
+    ["TP5","TESTPOINT",22.4,3.5,[[0.0,0.0,0.8,0.8]]],
+    ["TP6","TESTPOINT",26.0,3.5,[[0.0,0.0,0.8,0.8]]],
+    ["TP7","TESTPOINT",29.6,3.5,[[0.0,0.0,0.8,0.8]]],
+    ["TP8","TESTPOINT",33.2,3.5,[[0.0,0.0,0.8,0.8]]],
+    ["TP9","TESTPOINT",44.0,52.5,[[0.0,0.0,0.8,0.8]]],
+    ["TP10","TESTPOINT",46.6,52.5,[[0.0,0.0,0.8,0.8]]],
+    ["TP11","TESTPOINT",49.2,52.5,[[0.0,0.0,0.8,0.8]]],
+    ["TP12","TESTPOINT",51.8,52.5,[[0.0,0.0,0.8,0.8]]],
+    ["TP13","TESTPOINT",54.4,52.5,[[0.0,0.0,0.8,0.8]]],
+    ["TP14","TESTPOINT",57.0,52.5,[[0.0,0.0,0.8,0.8]]],
+    ["TP15","TESTPOINT",59.6,52.5,[[0.0,0.0,0.8,0.8]]],
+    ["TP16","TESTPOINT",62.2,52.5,[[0.0,0.0,0.8,0.8]]]],"ppg":[["J101","PPG_HEAD",12.5,14.5,[[4.8,-0.0,0.45,1.0],[3.6,-0.0,0.45,1.0],[2.4,-0.0,0.45,1.0],[1.2,-0.0,0.45,1.0],[-0.0,-0.0,0.45,1.0],[-1.2,-0.0,0.45,1.0],[-2.4,-0.0,0.45,1.0],[-3.6,-0.0,0.45,1.0],[-4.8,-0.0,0.45,1.0]]],
+    ["U101","MAX30102",12.5,8.0,[[-1.4,-2.4,0.4,0.25],[-1.4,-1.6,0.4,0.25],[-1.4,-0.8,0.4,0.25],[-1.4,0.0,0.4,0.25],[-1.4,0.8,0.4,0.25],[-1.4,1.6,0.4,0.25],[-1.4,2.4,0.4,0.25],[1.4,2.4,0.4,0.25],[1.4,1.6,0.4,0.25],[1.4,0.8,0.4,0.25],[1.4,-0.0,0.4,0.25],[1.4,-0.8,0.4,0.25],[1.4,-1.6,0.4,0.25],[1.4,-2.4,0.4,0.25]]],
+    ["U102","LP5907MFX-1.8",5.5,8.0,[[-1.05,-0.95,0.4,0.65],[-1.05,0.95,0.4,0.65],[1.05,-0.95,0.4,0.65],[1.05,0.0,0.4,0.65],[1.05,0.95,0.4,0.65]]],
+    ["U103","TXS0102DCUR",19.5,8.0,[[-1.15,-0.75,0.4,0.2],[-1.15,-0.25,0.4,0.2],[-1.15,0.25,0.4,0.2],[-1.15,0.75,0.4,0.2],[1.15,0.75,0.4,0.2],[1.15,0.25,0.4,0.2],[1.15,-0.25,0.4,0.2],[1.15,-0.75,0.4,0.2]]],
+    ["U104","AT24CS02",19.5,12.5,[[-1.05,-0.95,0.4,0.65],[-1.05,0.95,0.4,0.65],[1.05,-0.95,0.4,0.65],[1.05,0.0,0.4,0.65],[1.05,0.95,0.4,0.65]]],
+    ["U105","LIS2DW12",5.5,12.5,[[-0.75,-0.75,0.2,0.2],[-0.25,-0.75,0.2,0.2],[0.25,-0.75,0.2,0.2],[0.75,-0.75,0.2,0.2],[-0.75,0.0,0.2,0.2],[-0.25,0.0,0.2,0.2],[0.25,0.0,0.2,0.2],[0.75,0.0,0.2,0.2],[-0.75,0.75,0.2,0.2],[-0.25,0.75,0.2,0.2],[0.25,0.75,0.2,0.2],[0.75,0.75,0.2,0.2]]],
+    ["D101","ESD",5.5,3.5,[[-0.55,0.0,0.4,0.45],[0.55,0.0,0.4,0.45]]],
+    ["R101","33R",17.5,3.5,[[-0.55,0.0,0.4,0.45],[0.55,0.0,0.4,0.45]]],
+    ["R102","33R",20.5,3.5,[[-0.55,0.0,0.4,0.45],[0.55,0.0,0.4,0.45]]],
+    ["C101","1.0uF",9.0,3.5,[[-0.55,0.0,0.4,0.45],[0.55,0.0,0.4,0.45]]],
+    ["C102","10uF",12.0,3.5,[[-0.55,0.0,0.4,0.45],[0.55,0.0,0.4,0.45]]]]}
+</script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const stage = $("stage"), canvas = document.querySelector("canvas"), ctx = canvas.getContext("2d");
+const placements = JSON.parse($("placements").textContent);
+const TAU = 2*Math.PI, rad = Math.PI/180, phi = (1 + Math.sqrt(5))/2;
+const teal = "#80e4d0", gold = "#ffc58b", silver = "#c7dceb";
+const views = {
+  overview: ["System overview", "Rev B boards and the external chamber concept, shown at separate scales."],
+  main: ["Main board", "85 × 55 mm · The ESP32-S3 coordinates sensing, storage and feedback."],
+  optical: ["Optical head", "25 × 18 mm · The MAX30102 pairs red and infrared emitters with a detector."],
+  isolation: ["Isolation boundary", "The ISOW7742 spans the PCB slot. Isolation performance is untested."],
+  chamber: ["Resonance chamber", "Three concentric spheres. Each diameter is the previous one divided by φ."],
+  core: ["Dual tetrahedron", "Two opposing tetrahedra share one center in the proposed chamber."]
+};
+let width, height, ratio, view = "overview", zoom = 1, panX = 0, panY = 0;
+let yaw = 24, pitch = 49, split = 0, labels = true, orbit = false, exploded = false;
+const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi,n));
+
+// Orthographic camera. The PCB's XY plane uses KiCad coordinates, with Z above the mask.
+function camera(cx, cy, scale, x0=0, y0=0, z0=0, az=yaw, el=pitch) {
+  const a = az*rad, b = el*rad, c = Math.cos(a), s = Math.sin(a);
+  const h = Math.sin(b), v = Math.cos(b), k = scale*zoom;
+  const ox = width/2 + (cx-width/2)*zoom + panX - (c*x0-s*y0)*k;
+  const oy = height/2 + (cy-height/2)*zoom + panY - ((s*x0+c*y0)*h-z0*v)*k;
+  return {
+    c,s,h,v,k,
+    p: (x,y,z=0) => [ox + (c*x-s*y)*k, oy + ((s*x+c*y)*h-z*v)*k],
+    depth: (x,y,z) => (s*x+c*y)*v + z*h,
+    plane(z=0) { ctx.save(); ctx.transform(c*k,s*h*k,-s*k,c*h*k,ox,oy-z*v*k); }
+  };
+}
+function path(points, color, weight=1, fill=null) {
+  ctx.beginPath();
+  for (const p of points) ctx.lineTo(...p);
+  if (fill) { ctx.closePath(); ctx.fillStyle=fill; ctx.fill(); }
+  if (color) { ctx.strokeStyle=color; ctx.lineWidth=weight; ctx.stroke(); }
+}
+function dot(x,y,r,color,stroke=null,weight=1) {
+  ctx.beginPath(); ctx.arc(x,y,r,0,TAU);
+  if (color) { ctx.fillStyle=color; ctx.fill(); }
+  if (stroke) { ctx.lineWidth=weight; ctx.strokeStyle=stroke; ctx.stroke(); }
+}
+function gradient(g, colors) {
+  colors.forEach((color,i) => g.addColorStop(i/(colors.length-1),color));
+  return g;
+}
+function linear(x1,y1,x2,y2,...colors) {
+  return gradient(ctx.createLinearGradient(x1,y1,x2,y2),colors);
+}
+function halo(x,y,r,color) {
+  dot(x,y,r,gradient(ctx.createRadialGradient(x,y,0,x,y,r),[color, color.slice(0,7)+"00"]));
+}
+function ink(text,x,y,size,color="#e4fffa",align="center") {
+  ctx.font = "600 "+size+"px monospace";
+  ctx.textAlign=align; ctx.textBaseline="middle"; ctx.fillStyle=color; ctx.fillText(text,x,y);
+}
+function rect(x,y,w,d,color,r=0,edge=null,weight=.07) {
+  ctx.beginPath(); ctx.roundRect(x-w/2,y-d/2,w,d,r);
+  ctx.fillStyle=color; ctx.fill();
+  if (edge) {ctx.strokeStyle=edge;ctx.lineWidth=weight;ctx.stroke();}
+}
+
+// Each package is drawn back to front. The cap is a transformed drawing plane,
+// so lettering, contacts and the aperture move with the solid at any angle.
+const metal = ["#536474","#91a2ac","#eaf4f7","#97a8b5","#d7dfdf","#91a5b0"];
+const black = ["#070b10","#19232a","#37434a","#161f25","#28333b"];
+const brass = ["#915426","#d39749","#ffe5a5","#d5923c","#fff2c6"];
+const ceramic = ["#686c6a","#9daba8","#f9f7e8","#b1c0bd","#eeeede"];
+const board = ["#0a2527","#195053","#21615d","#0d4142","#1c5553"];
+function block(cam,x,y,z,w,d,t,mat,paint) {
+  const x1=x-w/2, x2=x+w/2, y1=y-d/2, y2=y+d/2, top=z+t;
+  const dx=cam.s>=0 ? x2:x1, dy=cam.c>=0 ? y2:y1;
+  const p=cam.p;
+  const side=(x1,y1,x2,y2,dark)=>{
+    const a=p(x1,y1,top), b=p(x2,y2,z);
+    if (mat===metal) return linear(...a,...b,...(dark
+      ? ["#627783","#a2b4bf","#516471","#324451"]
+      : ["#566d7f","#a5b5be","#d3dfe4","#657988","#516572"]));
+    return linear(...a,...b,mat[dark?0:1],mat[dark?1:0]);
+  };
+  path([p(dx,y1,z),p(dx,y2,z),p(dx,y2,top),p(dx,y1,top)],null,0,side(dx,y1,dx,y2,true));
+  path([p(x1,dy,z),p(x2,dy,z),p(x2,dy,top),p(x1,dy,top)],null,0,side(x1,dy,x2,dy,false));
+  cam.plane(top);
+  ctx.translate(x,y);
+  rect(0,0,w,d,linear(-w/2,-d/2,w/2,d/2,...mat.slice(2)),0,"#efffff75",.075);
+  if (paint) paint();
+  ctx.restore();
+}
+function solder(x,y,w,d) {
+  rect(x,y,w,d,linear(x-w/2,y,x+w/2,y,"#8a9aab","#fffef4","#909eac","#e4e9e0"),.055);
+}
+function brand(x,y,size) {
+  dot(x-size*2.45,y,size*.46,null,teal,size*.22);
+  ink("CIRCLE",x+size*.45,y,size*1.18,"#defffb");
+}
+function substrate(cam,optical,parts) {
+  const w=optical?25:85, d=optical?18:55, p=cam.p;
+  // The slot follows Edge.Cuts (x=67.5 to 74.5, y=4 to 51).
+  const edge = [[0,0],[w,0],[w,d],[0,d]];
+  const slot = [[67.5,4],[67.5,51],[74.5,51],[74.5,4]];
+  const holes=optical ? [[2.5,2.5,.8],[22.5,2.5,.8],[12.5,8,.65]]
+    : [[3.5,3.5,1.2],[81.5,3.5,1.2],[81.5,51.5,1.2],[3.5,51.5,1.2]];
+  ctx.save();
+  ctx.shadowColor="#000b"; ctx.shadowBlur=cam.k*3*ratio;
+  path(edge.map(([x,y])=>p(x,y,-3)),null,0,"#0005");
+  ctx.restore();
+  for (const ring of optical ? [edge] : [edge,slot]) {
+    ring.forEach(([x,y],i)=>{
+      const [u,v]=ring[(i+1)%4];
+      if ((v-y)*cam.s-(u-x)*cam.c < 0) return;
+      path([p(x,y),p(u,v),p(u,v,-1.6),p(x,y,-1.6)],"#193b3d",.75,x===u?"#1c4749":"#31635b");
+      for(const z of [-.25,-1.32]) path([p(x,y,z),p(u,v,z)],"#b99362b0",cam.k*.063);
+    });
+  }
+  cam.plane();
+  ctx.beginPath(); ctx.rect(0,0,w,d);
+  if (!optical) ctx.rect(67.5,4,7,47);
+  for (const [x,y,r] of holes) {ctx.moveTo(x+r,y);ctx.arc(x,y,r,0,TAU);}
+  ctx.fillStyle=linear(0,0,w,d,"#318578","#17655d","#0e4846","#155958","#103f43");
+  ctx.fill("evenodd"); ctx.clip("evenodd");
+  ctx.strokeStyle="#8befd3"; ctx.lineWidth=.18; ctx.stroke();
+  if (!optical) {
+    ctx.fillStyle=linear(74.5,0,85,55,"#205271","#122f47","#29536a");
+    ctx.fillRect(74.5,0,10.5,d);
+    ctx.strokeStyle="#c3aa6f"; ctx.lineWidth=.16; ctx.strokeRect(67.05,3.55,7.9,47.9);
+    ink("BAT_HUMAN",48,2.8,1.28,"#a6e3d8"); ink("LAB_ISO",79.9,6.9,1.05,"#bfe5ff");
+    brand(18,53,1.5); ink("REV B",27,53,1.2);
+    ink("SYNC IN",79.7,20.2,1); ink("SYNC OUT",79.7,47,1);
+    ink("EDA",6,41.7,1.2); ink("USB",5,21,1); ink("PPG",45,45.2,1.1);
+    ink("U30",64,27.5,1.1);
+    for (const x of [66,76]) {
+      for(let y=6;y<50;y+=2) path([[x-.33,y+.5],[x+.33,y-.5]],"#f2d39999",.14);
+    }
+  } else {
+    brand(4.7,16.25,.85); ink("PPG   /   REV B",12.5,1.23,.88);
+    ink("U101",12.5,11.7,.77);
+  }
+  ctx.strokeStyle="#b5ede957";ctx.lineWidth=.12;ctx.strokeRect(.55,.55,w-1.1,d-1.1);
+  for(const [x,y,r] of holes) {
+    dot(x,y,r+.26,null,linear(x-r,y-r,x+r,y+r,...brass),.5);
+    dot(x,y,r+.7,null,"#c5f9eaaa",.12);
+  }
+  for(const {id,x,y,w,d,pads} of parts) {
+    if (id.startsWith("TP")) {
+      dot(x,y,.86,"#062723","#73b5ad",.08);
+      dot(x,y,.64,linear(x-.6,y-.5,x+.6,y+.5,...brass));
+      continue;
+    }
+    ctx.strokeStyle="#dfefdfa3";ctx.lineWidth=.105;
+    ctx.strokeRect(x-w/2-.25,y-d/2-.25,w+.5,d+.5);
+    if (split>0) {
+      ctx.globalAlpha=Math.min(1,split*5);
+      for (const [dx,dy,pw,ph,drill,round] of pads) {
+        rect(x+dx,y+dy,pw,ph,"#edbe76",round ? pw/2 : .045);
+        if (drill) dot(x+dx,y+dy,drill/2,"#071619");
+      }
+      ctx.globalAlpha=1;
+    }
+    for (let i=1;i<=6;i++)
+      rect(x+.11*i,y+.08*i,w+i*.14,d+i*.14,"rgba(1,10,16,"+(.3*(1-split*.67)/i)+")",.23);
+  }
+  ctx.restore();
+}
+function processor(cam,x,y,z) {
+  block(cam,x,y,z,18,25.4,.9,board,()=>{
+    for(let i=0;i<14;i++) for (const side of [-1,1])
+      rect(side*8.7,-11.65+i*1.76,.62,.93,linear(-9,0,9,0,...brass));
+    for(let i=0;i<12;i++) rect(-7+i*1.27,12.43,.7,.56,"#ffda88");
+    // Stylized module antenna, distinct from the unrouted carrier board.
+    const antenna=[[-7,-8],[-7,-11.6]];
+    for(let i=0;i<5;i++) {
+      const u=-7+i*2.8;
+      antenna.push([u+1.4,-11.6],[u+1.4,-8.65],[u+2.8,-8.65],[u+2.8,-11.6]);
+    }
+    path(antenna,"#edc67b",.36);
+  });
+  block(cam,x,y+2.15,z+.9,16,18.2,2.15,metal,()=>{
+    rect(0,0,15.45,17.65,linear(-8,-6,8,6,"#c9d4dc","#eaf0f2","#95a7b2","#dbe5e8"),.48,"#5c7481",.13);
+    for (let i=-85;i<86;i+=2) path([[-7.5,i/10],[7.5,i/10]],"#47576318",.05);
+    for(let i=0;i<3;i++) dot(-4.85,-5.65,1.55-i*.53,null,"#526570",.25);
+    ink("ESP32-S3",0,-1.3,2.18,"#314753"); ink("WROOM-1",0,1,1.26,"#455867"); ink("N16R8",0,3,1.1,"#455867");
+    ink("U1",5.6,6.45,1.2,"#50616d");
+  });
+}
+function connector(cam,x,y,z,w,d,count) {
+  block(cam,x,y,z,w,d,2.25,ceramic,()=>{
+    rect(0,0,w-.85,d-.9,linear(0,-d/2,0,d/2,"#676f70","#17252b","#313e41"),.12);
+    for(let i=0;i<count;i++) {
+      const u=(w-1)*((i+.5)/count-.5);
+      rect(u,.14,.42,d-.96,linear(u,-1,u,1,...brass));
+    }
+    for(const side of [-1,1]) solder(side*(w/2-.32),0,.47,d-.35);
+  });
+}
+function bnc(cam,x,y,z) {
+  // Axial bands and concentric front rings on a three-dimensional barrel.
+  const p=cam.p, h=z+5.25;
+  function rim(u,r) {
+    return Array.from({length:64},(_,i)=>p(u,y+r*Math.cos(i*TAU/64),h+r*Math.sin(i*TAU/64)));
+  }
+  const sleeve=()=>{
+    const rings=[[84,4.3],[85,4.8],[86,4.8],[86.2,4.1],[87,4.1],[87.2,4.6],[89,4.6],[89.2,4.16],
+                 [90.5,4.16],[90.7,4.55],[95,4.55],[95.1,4.35],[95.35,4.6],[96,4.6]];
+    if (cam.s<0) rings.reverse();
+    const [cx,cy]=p(90,y,h), nx=-cam.s*cam.h, ny=cam.c, len=Math.hypot(nx,ny);
+    const dx=nx/len*cam.k*4.7, dy=ny/len*cam.k*4.7;
+    const shine=linear(cx-dx,cy-dy,cx+dx,cy+dy,"#344655","#c7d8e5","#fff","#8397a6","#374d5d","#91a5b3","#d0dce0","#495965");
+    for(let i=1;i<rings.length;i++) {
+      const [u,r]=rings[i-1], [v,t]=rings[i];
+      const a=rim(u,r), b=rim(v,t);
+      const angle=Math.atan2(cam.h,cam.c*cam.v);
+      const start=Math.round(angle*64/TAU);
+      const half=ring=>Array.from({length:33},(_,n)=>ring[(start+n-16+64)%64]);
+      path(b,null,0,"#687985");
+      path([...half(a),...half(b).reverse()],null,0,shine);
+      path(half(b),t<r?"#2b3e4b":"#e7f5ffb0",.095*cam.k);
+    }
+    if (cam.s>0) {
+      for (const [r,color] of [[4.6,"#dae6ea"],[4,"#25333b"],[3.2,"#74818b"],[2.67,"#ede6cf"],[1.1,"#967039"],[.55,"#1c1711"]])
+        path(rim(96,r),null,0,color);
+    }
+    for (const side of [-1,1]) {
+      if (side*cam.c>0) dot(...p(92.5,y+side*4.55,h),.76*cam.k,"#d8e1e7","#425261",.12*cam.k);
+    }
+  };
+  if(cam.s<0) sleeve();
+  block(cam,x,y,z,9.35,10.4,10.45,metal,()=>{
+    rect(0,0,8.65,9.68,linear(-4,-5,4,5,...metal.slice(1)),.34,"#7a8c97",.13);
+    for(const side of [-1,1]) rect(0,side*4.15,7,.3,"#667987");
+    ink(y<25?"IN":"OUT",0,0,1.6,"#3d515e");
+  });
+  if(cam.s>=0) sleeve();
+}
+const sizes = {
+  U1:[18,25.4], U6:[4.4,13], U30:[8.3,10.4], U101:[6,5.2], U20:[3.5,5],
+  J1:[8.7,9.2],J2:[8,3.5],J10:[4.2,7.1],J20:[12,3.2],J21:[11,5.5],
+  J30:[9.35,10.4],J31:[9.35,10.4],J101:[10.7,3.2],L1:[4,4]
+};
+function partsOf(name) {
+  return placements[name].map(([id,value,x,y,pads])=>{
+    const n=pads.length;
+    const [w,d] = sizes[id] || (id[0]==="J" ? [n*1.5,3] : id[0]==="S" ? [3,2.6] :
+      n<=2 ? [1.95,.92] : n>8 ? [3.35,4] : n>6 || id[0]==="K" ? [3,3.35] : [1.72,2.18]);
+    return {id,value,x,y,n,w,d,pads};
+  });
+}
+const mainParts=partsOf("main"), opticalParts=partsOf("ppg");
+function lift(id) {
+  if (id.startsWith("TP")) return 0;
+  return split*(id==="U1" || id==="U30" ? 14 : id==="U101" ? 6 : id.startsWith("J") ? 5 : 2);
+}
+function component(cam,{id,x,y,n,w,d}) {
+  const z=lift(id);
+  if(id.startsWith("TP")) return;
+  if (z>3) {
+    ctx.setLineDash([3,4]);
+    for(const side of [-1,1]) path([cam.p(x+side*w/2,y),cam.p(x+side*w/2,y,z)],"#b8fff5a0");
+    ctx.setLineDash([]);
+  }
+  if (id==="U1") return processor(cam,x,y,z);
+  if (id==="J30" || id==="J31") return bnc(cam,x,y,z);
+  if (id==="J1" || id==="J21") {
+    block(cam,x,y,z,w,d,2.65,metal,()=>{
+      for(const side of [-1,1]) {
+        rect(0,side*d*.31,w*.54,.54,"#30404d",.1);
+        solder(-.4,side*d*.31,w*.4,.42);
+      }
+      ink(id==="J1"?"USB-C":"SD",0,0,1.18,"#3b5468");
+    });
+    return;
+  }
+  if (id.startsWith("J") && !id.startsWith("JP")) return connector(cam,x,y,z,w,d,n);
+  if (id.startsWith("S")) {
+    block(cam,x,y,z,w,d,.95,metal,()=>dot(0,0,.94,"#111d23","#758189",.12));
+    return;
+  }
+  if (n===2) {
+    block(cam,x,y,z,w,d,.68,id.startsWith("C") ? brass : black,()=>{
+      solder(-w*.39,0,w*.22,d);solder(w*.39,0,w*.22,d);
+    });
+    return;
+  }
+  const isolator=id==="U30";
+  cam.plane(z+.18);
+  for (const side of [-1,1]) {
+    const count=Math.floor(n/2)+(side===1 ? n%2:0);
+    for(let i=0;i<count;i++) {
+      const py=y+((i+.5)/count-.5)*d*.96;
+      solder(x+side*w/2,py,isolator?2.45:1.08,.48*d/count);
+    }
+  }
+  ctx.restore();
+  block(cam,x,y,z+.25,w,d,isolator?2.45:1.31,black,()=>{
+    if(id==="U101") {
+      rect(0,0,5.52,4.72,"#0c141f",.42,"#8294a0",.13);
+      rect(-1.13,0,2.18,3.34,linear(-2,-1,0,1,"#122031","#71859f","#0c1525"),.12,"#a88b5c");
+      for(const side of [-1,1]) {
+        rect(1.22,side*.96,1.38,1.42,"#ac8751",.21,"#f7c784");
+        dot(1.22,side*.96,.55,side>0?"#963a37":"#412b49","#331f25",.08);
+        dot(1.1,side*.96-.15,.12,"#ffdac6");
+      }
+      return;
+    }
+    dot(-w*.34,-d*.35,Math.min(.35,w*.07),"#090f14","#707e80",.05);
+    const label=({U30:"ISOW7742",U10:"ADS1220",U20:"IMU",U40:"DRV",U6:"MCP"})[id] || id;
+    if(cam.k*w>15) ink(label,0,0,Math.min(w*.76/(label.length*.61),1.5),"#c2ced3");
+    if(isolator) {ink("U30",0,2,1,"#97adbb");rect(0,-4.5,4,.12,"#abbfc7");}
+  });
+}
+function drawBoard(cam,optical=false) {
+  const parts=optical ? opticalParts : mainParts;
+  substrate(cam,optical,parts);
+  const depth = part => cam.depth(part.x,part.y,lift(part.id));
+  for (const part of [...parts].sort((a,b)=>depth(a)-depth(b))) component(cam,part);
+}
+
+// Draw the two halves of each latitude and meridian on opposite sides of
+// the inner shells. Rendered strokes are guide curves, not signal traces.
+function shell(cam,r,index,front) {
+  const [cx,cy]=cam.p(0,0), radius=r*cam.k;
+  const color=[gold,"#a2e0da",silver][index];
+  const shine=linear(cx-radius,cy-radius,cx+radius,cy+radius,
+    ...[["#8c4523","#ffd59e","#a45828","#fff1c4","#955427","#ffd296","#82401e"],
+        ["#325d64","#edfff9","#439689","#aaffeb","#306664"],
+        ["#526080","#f9ffff","#849bb5","#eefaff","#6a83a1"]][index]);
+  const stroke=clamp(radius*.012,1.1,5.5);
+  const pos=(u,v)=>cam.p(r*Math.cos(u)*Math.cos(v),r*Math.sin(u)*Math.cos(v),r*Math.sin(v));
+  function curve(point,depth,weight,paint) {
+    const pts=[];
+    for(let i=0;i<=112;i++) {
+      const t=TAU*i/112;
+      if ((depth(t)>=0)===front) pts.push(point(t));
+      else if(pts.length) {path(pts,paint,weight);pts.length=0;}
+    }
+    if(pts.length) path(pts,paint,weight);
+  }
+  ctx.save();
+  if(!front) {
+    dot(cx,cy,radius,gradient(ctx.createRadialGradient(cx,cy,0,cx,cy,radius),
+      ["#10253115","#11222a36","#20303977",color+"36"]),color+"8c",1);
+  }
+  ctx.globalAlpha=front ? .9:.45;
+  for(let j=0;j<12;j++) {
+    const u=j*Math.PI/12, heavy=j%4===0;
+    const f=cam.s*Math.cos(u)+cam.c*Math.sin(u);
+    curve(t=>pos(u,t),t=>f*cam.v*Math.cos(t)+cam.h*Math.sin(t),
+      heavy?stroke*.74:.65,heavy?shine:color+"77");
+  }
+  for(let j=-5;j<=5;j++) {
+    const v=j*Math.PI/12;
+    const depth=t=>(cam.s*Math.cos(t)+cam.c*Math.sin(t))*cam.v*Math.cos(v)+cam.h*Math.sin(v);
+    curve(t=>pos(t,v),depth,j===0?stroke*1.45:.6,j===0?shine:color+"75");
+    if (j===0 && index===0) {
+      for(let i=0;i<120;i++) {
+        const t=i*TAU/120;
+        if((depth(t)>0)===front) path([pos(t,.018),pos(t,i%5===0 ? .082:.043)],color,.85);
+      }
+    }
+  }
+  if(front) {
+    dot(cx,cy,radius,gradient(ctx.createRadialGradient(cx,cy,radius*.55,cx,cy,radius),
+      ["#ffffff00","#ffffff02",color+"09",color+"26"]),shine,stroke*.64);
+    ctx.beginPath(); ctx.arc(cx,cy,radius*.984,3.5,4.52);
+    ctx.strokeStyle="#fffbe595";ctx.lineWidth=stroke*.5;ctx.stroke();
+    for(const side of [-1,1]) dot(...cam.p(0,0,side*r),stroke*1.22,shine,"#091216",.7);
+  }
+  ctx.restore();
+}
+function tetrahedra(cam,r,spread) {
+  const [cx,cy]=cam.p(0,0);
+  halo(cx,cy,cam.k*r*1.22,"#53ccc740");
+  const faces=[];
+  for (const sign of [1,-1]) {
+    const v=[[0,0,r]];
+    for(let j=0;j<3;j++) {
+      const t=TAU*(j/3+.09);
+      v.push([r*Math.sqrt(8/9)*Math.cos(t),r*Math.sqrt(8/9)*Math.sin(t),-r/3]);
+    }
+    const points=v.map(([x,y,z])=>[sign*x,sign*y,sign*(z+spread)]);
+    const colors=sign===1 ? ["#ffcd7f","#f3a448","#995025","#ffdf9a"] : ["#71f2e7","#358688","#498fa2","#b6fff8"];
+    for(let i=0;i<4;i++) {
+      const face=points.filter((_,j)=>j!==i);
+      faces.push({pts:face.map(p=>cam.p(...p)),depth:face.reduce((d,p)=>d+cam.depth(...p),0),color:colors[i],edge:sign>0?"#ffdb97":"#9cfff4"});
+    }
+  }
+  faces.sort((a,b)=>a.depth-b.depth);
+  for(const {pts,color,edge} of faces) {
+    const fill=linear(...pts[0],...pts[2],edge+"cd",color+"9a","#0d24386a",color+"46");
+    path(pts,edge,clamp(cam.k*r*.012,.8,2.5),fill);
+  }
+  for (const {pts,edge} of faces) dot(...pts[0],clamp(cam.k*r*.019,1,4),edge);
+}
+function chamber(x,y,size,coreOnly=false) {
+  // In the dedicated exploded view each shell gets its own inspection space.
+  const separate=view==="chamber";
+  const vertical=height>width*.86;
+  const unit=separate ? Math.min(size,(vertical?height:width)/6.7) : size;
+  const radius=size+(unit-size)*split;
+  const scale=coreOnly ? size/(1+split*.64) : radius/150;
+  const cams=[-1.74,.2,1.52,2.54].map((offset,i)=>{
+    const gap=separate ? offset*unit*split : 0;
+    const z=view==="overview" ? (i===3?0:(i-1)*split*55) : 0;
+    return camera(x+(vertical?0:gap),y+(vertical?gap:0),scale,0,0,z,yaw+18,pitch-22);
+  });
+  const [cx,cy]=cams[1].p(0,0);
+  halo(cx,cy,radius*zoom*1.22,"#ce8a3820");
+  if(coreOnly) tetrahedra(cams[1],1,split*.64);
+  else {
+    for(let i=0;i<3;i++) shell(cams[i],150/phi**i,i,false);
+    tetrahedra(cams[3],43,split*14);
+    for(let i=2;i>=0;i--) shell(cams[i],150/phi**i,i,true);
+  }
+  return cams;
+}
+
+const markers=[];
+let markerCount=0;
+function marker(point, left, top, title, detail, target, color=teal) {
+  if (!labels) return;
+  let el=markers[markerCount];
+  const tag=target?"BUTTON":"DIV";
+  if (!el || el.tagName!==tag) {
+    el?.remove();
+    el=document.createElement(tag);
+    el.className="marker";
+    el.append(document.createElement("span"),document.createElement("small"));
+    stage.append(el);
+    markers[markerCount]=el;
+  }
+  markerCount++;
+  if(el.firstChild.textContent!==title || el.lastChild.textContent!==detail) {
+    el.firstChild.textContent=title;
+    el.lastChild.textContent=detail;
+    el.style.setProperty("--color",color);
+    if(target) el.onclick=()=>selectView(target);
+  }
+  const [x,y]=point;
+  el.hidden=x<0 || x>width || y<0 || y>height;
+  if (el.hidden) return;
+  const w=el.offsetWidth, h=el.offsetHeight;
+  el.classList.toggle("backed",view==="isolation" || zoom>1.05 || panX!==0 || panY!==0);
+  const margin=width<500 ? 13 : width*.035;
+  const u=clamp(left*width,margin,width-margin-w), v=clamp(top*height-h/2,0,height-h);
+  el.style.left=u+"px"; el.style.top=v+"px";
+  const side=x<u+w/2 ? -1:1;
+  const endX=side<0 ? u-7 : u+w+7;
+  const endY=v+h*.5, knee=endX+side*Math.min(width*.045,Math.abs(x-endX)*.5);
+  path([[x,y],[knee,endY],[endX,endY]],"#0712189c",2.4);
+  path([[x,y],[knee,endY],[endX,endY]],color+"b9",1);
+  dot(x,y,6,"#081318a8",color+"df",1);
+  dot(x,y,2.3,color);
+}
+function dimension(cam,a,b,label) {
+  if(!labels) return;
+  const [x,y]=cam.p(...a),[u,v]=cam.p(...b);
+  const length=Math.hypot(u-x,v-y);
+  ctx.save(); ctx.translate((x+u)/2,(y+v)/2);
+  let angle=Math.atan2(v-y,u-x);
+  if (Math.cos(angle)<0) angle+=Math.PI;
+  ctx.rotate(angle);
+  for (const sign of [-1,1]) {
+    const t=length/2*sign;
+    path([[t,-4],[t,4]],"#9abbb8");
+    path([[t,0],[sign*28,0]],"#a5c7c488");
+  }
+  ink(label,0,0,11,"#b4d5d1");
+  ctx.restore();
+}
+function overview(w,h,small) {
+  const elevation=Math.sin(pitch*rad);
+  const k=small ? Math.min(w/115,h/Math.max(202,251*elevation))
+                : Math.min(w/202,h/Math.max(101,132*elevation));
+  const a=camera(w*(small ? .46:.32),h*(small ? .327:.568),k,42.5,27.5,2+split*4);
+  const b=camera(w*(small ? .64:.4),h*(small ? .10:.147),k,12.5,9,1.7);
+  drawBoard(a);drawBoard(b,true);
+  const size=(small?Math.min(w*.257,h*.181):Math.min(w*.165,h*.334))/(1+split*.28);
+  const shells=chamber(w*(small ? .405:.775),h*(small ? .79:.49),size);
+  const [cx,cy]=shells[0].p(0,0);
+  const rr=150*shells[0].k;
+  if (small) {
+    marker(a.p(15,12),.024,.103,"Main board","85 × 55 mm","main");
+    marker(b.p(12.5,8,1.56+lift("U101")),.8,.045,"Optical","25 × 18 mm","optical");
+    marker(a.p(74,29.8,2.7+lift("U30")),.72,.531,"Isolation","ISOW7742","isolation",silver);
+    marker([cx+rr*.82,cy-rr*.56],.72,.684,"Chamber","Ø 300 mm","chamber",gold);
+    marker(shells[1].p(17,10,-17),.70,.91,"Core","Tetrahedra","core",gold);
+  } else {
+    marker(a.p(15,12),.043,.157,"Main board","85 × 55 mm","main");
+    marker(b.p(12.5,8,1.56+lift("U101")),.517,.073,"Optical head","25 × 18 mm","optical");
+    marker(a.p(74,29.8,2.7+lift("U30")),.496,.916,"Isolation","ISOW7742","isolation",silver);
+    marker([cx+rr*.48,cy-rr*.877],.863,.087,"Chamber","Ø 300 mm","chamber",gold);
+    marker(shells[1].p(17,10,-17),.853,.887,"Core","Dual tetrahedron","core",gold);
+    dimension(a,[0,60],[85,60],"85 mm");
+  }
+}
+// Work in the projected top planes for hit testing. The same selection is
+// available from the native parts list at all zoom levels, including by keyboard.
+let hitRegions=[];
+function inspection(cam,parts) {
+  const active=$("part").value;
+  const elevation=({U1:3.95,U30:2.7,J1:2.65,J21:2.65,J30:10.45,J31:10.45});
+  for (const {id,x,y,w,d,n} of parts) {
+    const z=lift(id)+(elevation[id] ?? (id.startsWith("TP")?0:n===2 ? .68:id[0]==="J"?2.25:1.56));
+    const [cx,cy]=cam.p(x,y,z);
+    hitRegions.push({id,cx,cy,w,d,cam});
+    if(id===active) {
+      const corners=[[-1,-1],[1,-1],[1,1],[-1,1],[-1,-1]].map(([a,b])=>
+        cam.p(x+a*(w/2+.46),y+b*(d/2+.46),z));
+      path(corners,"#00161b",4);
+      path(corners,teal,2,"#80e4d020");
+    }
+  }
+  return Boolean(active);
+}
+function pick(x,y) {
+  let best=Infinity, match="";
+  for (const {id,cx,cy,w,d,cam} of hitRegions) {
+    const a=(x-cx)/cam.k, b=(y-cy)/(cam.k*cam.h);
+    const dx=Math.abs(cam.c*a+cam.s*b), dy=Math.abs(-cam.s*a+cam.c*b);
+    const distance=Math.hypot(a,b);
+    if(dx<w/2+.4 && dy<d/2+.4 && distance<best) { match=id;best=distance; }
+  }
+  return match;
+}
+function inspect(id) {
+  const parts=view==="optical"?opticalParts:mainParts;
+  const part=parts.find(p=>p.id===id);
+  $("part").value=id;
+  $("caption").textContent=part
+    ? [part.id,part.value,part.n+(part.n===1?" pad":" pads"),"X "+part.x+"  Y "+part.y+" mm"].join(" · ")
+    : views[view][1];
+  if (part) spin(false);
+  requestDraw();
+}
+function boardDetail(w,h,small) {
+  const optic=view==="optical", iso=view==="isolation";
+  const elevation=Math.sin(pitch*rad);
+  const k = optic ? Math.min(w/(small?34:44), h/Math.max(28,36*elevation)) :
+    iso ? Math.min(w/(small?56:74), h/63) : Math.min(w/(small?118:141), h/Math.max(90,120*elevation));
+  const cam=camera(w*(iso && !small ? .58:.5),h*.5,k,iso?75:optic?12.5:42.5,optic?9:27.5,(optic?1:iso?4.5:2)+split*(optic?2:5));
+  drawBoard(cam,optic);
+  if (!iso && inspection(cam,optic?opticalParts:mainParts)) return;
+  function part(id,z,ax,ay,name,value,color=teal,target=null) {
+    const {x,y,w,d}=(optic?opticalParts:mainParts).find(p=>p.id===id);
+    marker(cam.p(x+(ax<.5?-.29:.29)*w,y+(ay<.5?-.26:.26)*d,z+lift(id)),ax,ay,name,value,target,color);
+  }
+  const top=small ? .087:.112, bottom=small ? .903:.88, right=small ? .674:.822;
+  if (iso) {
+    part("U30",2.7,.04,top,"Isolator","U30 · ISOW7742",silver);
+    part("J30",10.45,right,top,"Sync in","J30 · LAB_ISO",silver);
+    part("J31",10.45,right,bottom,"Sync out","J31 · LAB_ISO",silver);
+    marker(cam.p(63,35),.04,bottom,"Sensor side","BAT_HUMAN");
+  } else if (optic) {
+    part("U101",1.56,.04,top,"Optical sensor","U101 · MAX30102");
+    part("U103",1.56,right,top,"Level shifter","U103 · TXS0102");
+    part("U105",1.56,.04,bottom,"Motion","U105 · LIS2DW12");
+    part("J101",2.25,right,bottom,"Interface","J101 · 9 pins");
+    dimension(cam,[0,19.75],[25,19.75],"25 mm");
+  } else {
+    part("U1",3.95,.04,top,"Processor","U1 · ESP32-S3");
+    part("U20",1.56,right,top,"Motion","U20 · ICM-42688-P");
+    part("U10",1.56,.04,bottom,"EDA front end","U10 · ADS1220");
+    part("U30",2.7,right,bottom,"Isolation","U30 · ISOW7742",silver,"isolation");
+    dimension(cam,[0,60],[85,60],"85 mm");
+    dimension(cam,[-5,0],[-5,55],"55 mm");
+  }
+}
+function draw() {
+  const w=width,h=height,small=h>w*.86;
+  markerCount=0; hitRegions=[];
+  ctx.setTransform(ratio,0,0,ratio,0,0);
+  ctx.clearRect(0,0,w,h);
+  ctx.lineCap="round";ctx.lineJoin="round";
+  const grid=small ? 32 : 48;
+  for(let x=w/2%grid;x<w;x+=grid) for(let y=h/2%grid;y<h;y+=grid)
+    dot(x,y,1,"#98cecf28");
+  if (view==="overview") overview(w,h,small);
+  else if (view==="chamber" || view==="core") {
+    const core=view==="core";
+    const cams=chamber(w*.5,h*.5,Math.min(w*(small ? .39:.29),h*.405),core);
+    if(core) {
+      marker(cams[1].p(0,0,1+split*.64),.06,.11,"Upper element","Tetrahedron A",null,gold);
+      marker(cams[1].p(0,0,-1-split*.64),.78,.89,"Lower element","Tetrahedron B",null,teal);
+    } else {
+      marker(cams[0].p(-150,0),.06,.095,"Outer sphere","Ø 300 mm",null,gold);
+      marker(cams[1].p(0,-150/phi),.8-.26*split*(small?0:1),.095+split*(small ? .32:0),"Middle sphere","Ø 185.4 mm");
+      marker(cams[2].p(0,150/phi**2),.06+.52*split*(small?0:1),.905-split*(small ? .18:0),"Inner sphere","Ø 114.6 mm",null,silver);
+      marker(cams[3].p(0,0),.8,.905,"Core","Dual tetrahedron","core",gold);
+    }
+  } else boardDetail(w,h,small);
+  while(markers.length>markerCount) markers.pop().remove();
+  $("angles").textContent="AZ "+Math.round((yaw%360+360)%360)+"°   /   EL "+Math.round(pitch)+"°";
+  $("zoom").textContent=Math.round(zoom*100)+"%";
+}
+function resize() {
+  width=stage.clientWidth; height=stage.clientHeight;
+  ratio=clamp(window.devicePixelRatio,1,2);
+  canvas.width=Math.round(width*ratio); canvas.height=Math.round(height*ratio);
+  draw();
+}
+let frame=0, last=0;
+const reduced=matchMedia("(prefers-reduced-motion: reduce)");
+function animate(now) {
+  const dt=last?Math.min(.06,(now-last)/1000):0;
+  last=now;
+  if (orbit) yaw=(yaw+dt*13)%360;
+  const goal=Number(exploded);
+  split+= (goal-split)*(1-Math.exp(-dt*9));
+  if (reduced.matches || Math.abs(goal-split)<.002) split=goal;
+  draw();
+  if (orbit || split!==goal) frame=requestAnimationFrame(animate);
+  else {frame=0;last=0;}
+}
+function requestDraw() {
+  if(!frame) frame=requestAnimationFrame(animate);
+}
+function spin(value) {
+  orbit=value;
+  $("orbit").setAttribute("aria-pressed",orbit);
+  requestDraw();
+}
+function fit() {
+  spin(false);
+  panX=panY=0; zoom=1;
+  yaw=view==="isolation"?12:24;
+  pitch=view==="isolation"?65:49;
+}
+function selectView(name) {
+  view=name;
+  const list=$("part"), parts=view==="main"?mainParts:view==="optical"?opticalParts:null;
+  list.hidden=!parts;
+  $("hint").hidden=Boolean(parts);
+  list.replaceChildren(new Option("Parts list",""));
+  if(parts) {
+    const sorted=[...parts].sort((a,b)=>a.id.localeCompare(b.id,"en",{numeric:true}));
+    for (const {id,value} of sorted) list.add(new Option(id+" · "+value,id));
+  }
+  [$("title").textContent,$("caption").textContent]=views[view];
+  document.querySelectorAll("[data-view]").forEach(el=>el.setAttribute("aria-current",el.dataset.view===view));
+  fit();
+}
+function magnify(factor,x=width/2,y=height/2) {
+  spin(false);
+  const next=clamp(zoom*factor,.6,4);
+  panX=(panX+width/2-x)*next/zoom+x-width/2;
+  panY=(panY+height/2-y)*next/zoom+y-height/2;
+  zoom=next;
+}
+function filter() {stage.dataset.optics=$("optics").value;}
+for(const el of document.querySelectorAll("[data-view]")) el.onclick=()=>selectView(el.dataset.view);
+$("optics").onchange=filter;
+$("orbit").onclick=()=>spin(!orbit);
+$("labels").onclick=()=>{
+  labels=!labels; $("labels").setAttribute("aria-pressed",labels);requestDraw();
+};
+$("explode").onclick=()=>{
+  exploded=!exploded; $("explode").setAttribute("aria-pressed",exploded);requestDraw();
+};
+$("zoom").onclick=fit;
+$("plus").onclick=()=>magnify(1.25);
+$("minus").onclick=()=>magnify(.8);
+$("reset").onclick=()=>{
+  if(!labels) $("labels").click();
+  if(exploded) $("explode").click();
+  $("optics").selectedIndex=0;filter();
+  selectView("overview");
+};
+$("help").onclick=()=>{spin(false);$("guide").showModal();};
+$("part").onchange=()=>{fit();inspect($("part").value);};
+const pointers=new Map();
+let tap=null;
+canvas.addEventListener("pointerdown",event=>{
+  spin(false);
+  canvas.setPointerCapture(event.pointerId);
+  pointers.set(event.pointerId,[event.offsetX,event.offsetY]);
+  tap=pointers.size===1 && event.button===0 && hitRegions.length ? [event.offsetX,event.offsetY] : null;
+});
+function release(event) {
+  pointers.delete(event.pointerId);
+  if (tap && event.type==="pointerup") inspect(pick(...tap));
+  tap=null;
+}
+for(const type of ["pointerup","pointercancel","lostpointercapture"]) canvas.addEventListener(type,release);
+canvas.oncontextmenu=e=>e.preventDefault();
+canvas.addEventListener("pointermove",event=>{
+  const prev=pointers.get(event.pointerId);
+  if (!prev) {
+    canvas.style.cursor=pick(event.offsetX,event.offsetY)?"pointer":"";
+    return;
+  }
+  if (tap && Math.hypot(tap[0]-event.offsetX,tap[1]-event.offsetY)<4) return;
+  tap=null;
+  const x=event.offsetX,y=event.offsetY,dx=x-prev[0],dy=y-prev[1];
+  pointers.set(event.pointerId,[x,y]);
+  if(pointers.size===2) {
+    const [a,b]=pointers.get([...pointers.keys()].find(id=>id!==event.pointerId));
+    magnify(Math.hypot(x-a,y-b)/Math.max(1,Math.hypot(prev[0]-a,prev[1]-b)),(prev[0]+a)/2,(prev[1]+b)/2);
+    panX+=dx/2;panY+=dy/2;
+  } else if (event.shiftKey || event.buttons===2) {
+    panX+=dx; panY+=dy;
+  } else {
+    yaw+=dx*.42; pitch=clamp(pitch+dy*.35,18,90);
+  }
+  requestDraw();
+});
+canvas.addEventListener("wheel",event=>{
+  if(event.ctrlKey || event.metaKey) return;
+  event.preventDefault();
+  magnify(Math.exp(-clamp(event.deltaY,-160,160)*.002),event.offsetX,event.offsetY);
+},{passive:false});
+window.addEventListener("keydown",e=>{
+  if(e.ctrlKey || e.altKey || e.metaKey || $("guide").open) return;
+  if(e.target.tagName==="SELECT" && e.key.toLowerCase()!=="r") return;
+  const key=e.key.toLowerCase();
+  if (key===" " && e.target.tagName==="BUTTON") return;
+  if (key==="Escape" && $("part").value) {inspect("");canvas.focus();return;}
+  if (/^[1-5]$/.test(key)) { $("optics").selectedIndex=Number(key)-1; filter(); }
+  else if (key==="c") {
+    const modes=Object.keys(views);selectView(modes[(modes.indexOf(view)+1)%modes.length]);
+  } else if (["arrowleft","arrowright","arrowup","arrowdown"].includes(key)) {
+    spin(false);
+    if (key==="arrowleft") yaw-=8;
+    if (key==="arrowright") yaw+=8;
+    pitch=clamp(pitch+(key==="arrowup"?6:key==="arrowdown"?-6:0),18,90);
+  } else {
+    const control=({d:"labels",e:"explode",r:"reset"," ":"orbit","+":"plus","=":"plus","-":"minus"})[key];
+    if (!control) return;
+    $(control).click();
+  }
+  e.preventDefault();
+});
+selectView("overview");
+resize();
+new ResizeObserver(resize).observe(stage);
+</script>
+</body>
+</html>

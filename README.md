@@ -362,13 +362,16 @@ Rev B is designed to make acquisition timing and intervention evidence observabl
 
 <div align="center">
 
-<img src="diagrams/circle-3d-animation.gif" alt="Animation of CIRCLE Rev B's intended hardware geometry; no fabricated device or measured telemetry is shown" width="720" />
+<a href="https://topherchris420.github.io/circle/circle-3d-viewer.html">
+<img src="diagrams/circle-3d-animation.gif" alt="CIRCLE Rev B main board and optical head beside the separate nested-sphere chamber concept. Open the 3D schematic to inspect individual parts." width="940" />
+</a>
 
-<sub>Intended geometry only. Designed, not built.</sub>
+<a href="https://topherchris420.github.io/circle/circle-3d-viewer.html"><strong>Explore Rev B in 3D</strong></a> · Choose a component to see its KiCad reference, or use <strong>Explode</strong> to separate the chamber layers.<br />
+<sub>Engineering review only. Both boards remain unrouted. The chamber concept is shown at a separate scale.</sub>
 
 </div>
 
-[Main schematic](hardware/reports/pdf/circle-main.pdf) · [Optical schematic](hardware/reports/pdf/circle-ppg.pdf) · [Safety analysis](docs/safety-analysis.md) · [Bring-up plan](docs/board-bringup-and-validation-plan.md) · [3D viewer](diagrams/circle-3d-viewer.html)
+[Main schematic](hardware/reports/pdf/circle-main.pdf) · [Optical schematic](hardware/reports/pdf/circle-ppg.pdf) · [Safety analysis](docs/safety-analysis.md) · [Bring-up plan](docs/board-bringup-and-validation-plan.md) · [Offline viewer source](diagrams/circle-3d-viewer.html)
 
 The [checked-in verification summary](hardware/reports/verification-summary.json) records passing software scopes and **incomplete full verification** because fresh hardware checks were not run. Archived KiCad 10.0.5 schematic reports pass; PCB reports retain an open allowlist of **52 unrouted nets**. The [18 open review gates](hardware/review-gates.json) do not authorize fabrication or human use.
 
