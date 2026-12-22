@@ -79,6 +79,7 @@ def make_server(workbench, port: int = 8765, phantom: Path | None = None) -> Thr
         "/resonance/synth.js": ("synth.js", "text/javascript; charset=utf-8"),
         "/resonance/visual.js": ("visual.js", "text/javascript; charset=utf-8"),
         "/resonance/phantom.js": ("phantom.js", "text/javascript; charset=utf-8"),
+        "/resonance/plain-language.js": ("plain-language.js", "text/javascript; charset=utf-8"),
         "/resonance/bench.html": ("bench.html", "text/html; charset=utf-8"),
         "/resonance/bench.js": ("bench.js", "text/javascript; charset=utf-8"),
     }

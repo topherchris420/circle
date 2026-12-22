@@ -8,6 +8,8 @@
  */
 (function () {
   "use strict";
+  // The film's camera and highlights are placed on the coded presentation, so it asks for that one.
+  window.CIRCLE_PRESENTATION = "raw";
   var data = window.CIRCLE_AD.workbench;
   function json(value, status) {
     return new Response(JSON.stringify(value), { status: status || 200, headers: { "content-type": "application/json" } });

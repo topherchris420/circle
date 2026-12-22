@@ -64,7 +64,7 @@ class ResonanceHTTPTest(unittest.TestCase):
 
     def test_static_resonance_assets_are_served_locally(self):
         for route in ("/resonance", "/resonance.css", "/resonance.js", "/resonance/audio-engine.js",
-                      "/resonance/synth.js", "/resonance/visual.js"):
+                      "/resonance/synth.js", "/resonance/visual.js", "/resonance/plain-language.js"):
             status, body = self.request("GET", route)
             self.assertEqual(status, 200, route)
             self.assertGreater(len(body), 200, route)

@@ -19,12 +19,12 @@ from tools.build_demo import build_demo
 from tools.run_audio_rendering_benchmark import BROWSER_CANDIDATES
 
 DEMO_FILES = ("index.html", "site.css", "site.js", "resonance-workbench-dashboard.png",
-              "workbench.html", "demo-data.js", "demo-shim.js", "resonance.css", "resonance.js",
+              "workbench.html", "demo-recording-loose-sensor.js", "plain-language.js", "demo-data.js", "demo-shim.js", "resonance.css", "resonance.js",
               "audio-engine.js", "synth.js", "visual.js", "phantom.js",
               "first-light.html", "first-light.css", "first-light.js", "first-light-core.js",
               "first-light-phantom.html", "first-light-recording-149055-072.js",
               "first-light-recording-137025-054.js")
-WORKBENCH_ASSETS = ("demo-data.js", "demo-shim.js", "demo-guide.js", "resonance.css", "resonance.js",
+WORKBENCH_ASSETS = ("demo-data.js", "demo-recording-loose-sensor.js", "plain-language.js", "demo-shim.js", "demo-guide.js", "resonance.css", "resonance.js",
                     "audio-engine.js", "synth.js", "visual.js", "phantom.js")
 
 
@@ -105,8 +105,22 @@ class DemoBuildTest(unittest.TestCase):
         self.assertGreater(len(timeline["windows"]), 10)
         self.assertGreater(len(timeline["feedback"]["events"]), 20)
 
+    def test_the_sensor_failure_is_its_own_recording_and_never_led_to_guidance(self):
+        def load(name):
+            return json.loads((self.directory / name).read_text(encoding="utf-8").split("= ", 1)[1].rstrip().rstrip(";"))
+        failure, clean = load("demo-recording-loose-sensor.js"), load("demo-data.js")
+        self.assertEqual(failure["run"]["settings"]["scenario"], "poor_contact")
+        self.assertEqual(failure["run"]["settings"]["seed"], clean["runs"][0]["settings"]["seed"])
+        self.assertEqual(failure["timeline"]["session"]["run_id"], failure["run"]["id"])
+        self.assertNotEqual(failure["run"]["id"], clean["runs"][0]["id"])
+        self.assertEqual(failure["timeline"]["decisions"], [])
+        self.assertTrue(any(e["action"] == "HOLD_QUALITY" for e in failure["timeline"]["evaluations"]))
+        self.assertTrue(failure["timeline"]["session"]["audit"]["valid"])
+        self.assertEqual(clean["config"]["recorded_scenarios"], ["clean", "poor_contact"])
+        self.assertNotIn("demo-recording-loose-sensor.js", (self.directory / "index.html").read_text(encoding="utf-8"))
+
     def test_no_external_network_targets(self):
-        for name in ("demo-shim.js", "resonance.js", "demo-data.js", "site.js", "site.css"):
+        for name in ("demo-recording-loose-sensor.js", "plain-language.js", "demo-shim.js", "resonance.js", "demo-data.js", "site.js", "site.css"):
             text = (self.directory / name).read_text(encoding="utf-8")
             for match in re.findall(r"https?://[^\"'\s)<>]+", text):
                 self.assertTrue(re.match(r"https?://(www\.)?w3\.org/", match) or

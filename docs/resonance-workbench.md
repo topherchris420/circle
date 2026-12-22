@@ -82,7 +82,8 @@ evidence supports it — a presentation choice, not resonance locking.
   EDA skin-conductance level, motion fraction with episode shading, a
   quality-gate strip per evaluation, and the feedback engine's level/intensity
   with muted regions shaded. Decision markers and cue ticks share the time
-  axis; playback is scrubbable at 1–8×.
+  axis; playback is scrubbable at 1–8×. Charts show their recorded range, and a
+  window without a value stays a gap. **Now** says the latest check in plain words.
 - **Feedback** — the audio engine controls (enable/mute/level/breathing) and
   the live parameter-mapping readout: exactly which features drive each
   parameter at the current position.
@@ -93,7 +94,9 @@ evidence supports it — a presentation choice, not resonance locking.
   the measurements available, decision time and input cutoff, quality gate,
   controller state, the rule text that authorized or withheld feedback, the
   requested feedback parameters, the execution chain (command → electrical
-  onset → physical observation), and the replay verdicts.
+  onset → physical observation), and the replay verdicts. Plain words come first
+  ([`plain-language.js`](../models/workbench_assets/resonance/plain-language.js)), the
+  exact record below them; neighbouring checks with the same outcome are grouped.
 - **History** — past sessions with scorecard and audit status; a click loads
   the timeline; evidence bundles remain downloadable from the classic view.
 
@@ -179,7 +182,7 @@ geometry or cavity claims.
 | Cryptographic consent in the loop (`models/consent_gate.py`) | **Implemented** | Presentation-only mutations (ENABLE_AUDIO/REVOKE_AUDIO); local operator key custody; no hardware/human actuation authorized |
 | Browser audio rendering benchmark | **Implemented** | Real headless-browser audio graph (null sink): start, underruns, level vs. ceiling, stop, clock offset — [results](audio-rendering-benchmark.json) |
 | R.A.I.N. bridge (`tools/run_rain_bridge.py`) | **Implemented** | Deterministic stand-in proposer, validated and executed beside human/fixed/random baselines; honest NOT_SUPPORTED outcomes |
-| Offline public demo (`tools/build_demo.py`, GitHub Pages) | **Implemented** | Prerecorded simulated session; zero network; self-verifying page |
+| Offline public demo (`tools/build_demo.py`, GitHub Pages) | **Implemented** | Two prerecorded simulated sessions (clear signal, loose sensor); zero network; self-verifying page |
 | One-command replication (`tools/verify_replication.py`) | **Implemented** | Verdicts REPLAY_MATCH / REPLAY_DIVERGENCE / INTEGRITY_FAILURE / INSUFFICIENT_EVIDENCE; ships inside every bundle.zip |
 | Hardware-agnostic adapters (BrainFlow, LSL) | **Implemented (fakes)** | Contract-checked through fakes; live boards need the optional packages and real hardware |
 | Calibrated physical experiment | **Open** | The next evidence milestone: a known input through a real board, recorded in the phantom view with failures published alongside successes |
