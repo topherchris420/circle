@@ -8,6 +8,27 @@
   const recordings = [{run: data.runs[0], timeline: data.timeline}, window.CIRCLE_DEMO_LOOSE_SENSOR];
   const byId = (path) => recordings.find((r) => path.includes(r.run.id));
   const missing = () => Promise.resolve(json({"error": "That session is not recorded in this demo. Run CIRCLE locally to create it."}, 404));
+  // Consent changes made during this visit, by session. They are served back the way the workbench
+  // server reports them, so a revoke shows as revoked when the page reloads the timeline. The
+  // recorded data is never rewritten: reloading the page starts again from the recording.
+  const consentChanges = {};
+  const consentOf = (r) => consentChanges[r.run.id] || r.run.consent_record || {};
+  const withChanges = (r) => {
+    const record = consentChanges[r.run.id];
+    if (!record) { return r; }
+    const audio = Boolean(r.run.settings.consent && r.run.settings.consent.audio) && record.state === "EXECUTED";
+    const feedbackConsent = Object.assign({}, r.timeline.session.feedback_consent, {"audio": audio, "state": record.state});
+    const session = Object.assign({}, r.timeline.session, {"feedback_consent": feedbackConsent});
+    return {run: Object.assign({}, r.run, {"consent_record": record}), timeline: Object.assign({}, r.timeline, {"session": session})};
+  };
+  const changeConsent = (path, allowedFrom, state, refusal) => {
+    const found = byId(path);
+    if (!found) { return missing(); }
+    const record = consentOf(found);
+    if (allowedFrom.indexOf(record.state) < 0) { return Promise.resolve(json({"error": refusal}, 400)); }
+    consentChanges[found.run.id] = Object.assign({}, record, {"state": state});
+    return Promise.resolve(json({"state": state}));
+  };
   window.fetch = function (url, options) {
     const path = String(url);
     const suffix = (p) => path === p || path.endsWith(p) || path.split("?")[0] === p;
@@ -18,14 +39,21 @@
         const found = recordings.find((r) => r.run.settings.scenario === scenario);
         return found ? Promise.resolve(json(found.run)) : missing();
       }
-      if (/\/consent$/.test(path)) { return Promise.resolve(json({"state": "EXECUTED"})); }
-      if (/\/revoke$/.test(path)) { return Promise.resolve(json({"state": "REVOKED"})); }
+      if (/\/consent$/.test(path)) {
+        return changeConsent(path, ["PENDING_SIGNATURE"], "EXECUTED", "This session has no pending audio proposal.");
+      }
+      if (/\/revoke$/.test(path)) {
+        return changeConsent(path, ["EXECUTED", "PENDING_SIGNATURE"], "REVOKED",
+                             "Nothing to revoke: audio was not consented for this session.");
+      }
     }
     if (suffix("/api/config")) { return Promise.resolve(json(data.config)); }
-    if (suffix("/api/runs")) { return Promise.resolve(json(recordings.map((r) => r.run))); }
+    if (suffix("/api/runs")) { return Promise.resolve(json(recordings.map((r) => withChanges(r).run))); }
     if (/\/api\/runs\/[0-9a-f]{32}(\/timeline)?$/.test(path)) {
       const found = byId(path);
-      return found ? Promise.resolve(json(/timeline$/.test(path) ? found.timeline : found.run)) : missing();
+      if (!found) { return missing(); }
+      const current = withChanges(found);
+      return Promise.resolve(json(/timeline$/.test(path) ? current.timeline : current.run));
     }
     if (suffix("/api/phantom")) {
       return Promise.resolve(new Response(JSON.stringify({"error": "offline demo"}), {"status": 404}));
