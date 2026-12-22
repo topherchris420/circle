@@ -1,8 +1,8 @@
 /* CIRCLE demo guide: no instructions required.
- * Arrives on the dashboard with silent playback running (unless the visitor
- * prefers reduced motion), offers one click to hear the recorded adaptive
- * audio, and makes "inspect a decision" one click: it opens the Evidence view
- * on the first recorded decision.
+ * Opens at the introduction, with silent playback running on the dashboard below
+ * (unless the visitor prefers reduced motion), offers one click to hear the recorded
+ * adaptive audio, and makes "inspect a decision" one click: it opens the Evidence view
+ * on the first recorded decision, or on the first hold when nothing was decided.
  */
 (function () {
   "use strict";
@@ -11,15 +11,6 @@
   function openView(name) {
     const tab = document.querySelector('.view-tab[data-view="' + name + '"]');
     if (tab) { tab.click(); }
-  }
-  function revealView(name) {
-    const view = $("view-" + name);
-    if (!view) { return; }
-    const masthead = document.querySelector(".masthead");
-    const sticky = masthead && getComputedStyle(masthead).position === "sticky" ? masthead.offsetHeight : 0;
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    window.scrollTo({ top: Math.max(0, view.getBoundingClientRect().top + window.scrollY - sticky - 12),
-      behavior: reduced ? "instant" : "smooth" });
   }
   ready(function () {
     // "Open the evidence": switch views and select the first recorded decision.
@@ -32,9 +23,7 @@
           $("evidence-title").focus({ preventScroll: true });
           $("view-evidence").dispatchEvent(new Event("circle:inspect-decision"));
         }
-        revealView(name);
       });
     });
-
   });
 })();

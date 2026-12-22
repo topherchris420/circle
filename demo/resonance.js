@@ -5,7 +5,9 @@
 "use strict";
 (function () {
   const $ = (id) => document.getElementById(id);
-  const engine = window.CircleAudioEngine, synthMod = window.CircleSynth, visualMod = window.CircleVisual;
+  const engine = window.CircleAudioEngine, synthMod = window.CircleSynth, visualMod = window.CircleVisual, plain = window.CirclePlain;
+  // The marketing film is choreographed to the coded presentation and pins it; everyone else gets plain words.
+  const raw = window.CIRCLE_PRESENTATION === "raw";
 
   let config = null, runs = [], selected = null, timeline = null, busy = false, connected = false;
   const statusLabels = { running: "In progress", cancelling: "Stopping", completed: "Completed",
@@ -32,31 +34,56 @@
   /* ---------------- views ---------------- */
   const views = ["designer", "dashboard", "studio", "visual", "evidence", "phantom", "history"];
   let currentView = "designer", openDecisionWhenReady = false;
-  function showView(name) {
+  function showView(name, { keepUrl = false } = {}) {
     currentView = name;
     if (name !== "evidence") openDecisionWhenReady = false;
     views.forEach((v) => { $("view-" + v).hidden = v !== name; });
     document.querySelectorAll(".view-tab").forEach((b) => b.setAttribute("aria-current", b.dataset.view === name ? "page" : "false"));
-    if (location.hash !== "#view-" + name) { history.replaceState(null, "", "#view-" + name); }
+    if (!keepUrl && location.hash !== "#view-" + name) { history.replaceState(null, "", "#view-" + name); }
     if (name === "visual" && visual) { visual.render(null, 0, true, { force: true }); renderCurrentFrame(true); }
   }
-  document.querySelectorAll(".view-tab").forEach((b) => b.addEventListener("click", () => showView(b.dataset.view)));
+  function scrollToTop(el) {
+    const masthead = document.querySelector(".masthead");
+    // On phones the masthead's box is dissolved and only its tab row sticks.
+    const bar = getComputedStyle(masthead).display === "contents" ? masthead.querySelector(".views") : masthead;
+    const sticky = getComputedStyle(bar).position === "sticky" ? bar.offsetHeight : 0;
+    window.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + window.scrollY - sticky - 12),
+      behavior: reducedMotion ? "instant" : "smooth" });
+  }
+  document.querySelectorAll(".view-tab").forEach((b) => b.addEventListener("click", () => {
+    showView(b.dataset.view);
+    if (raw) return;
+    b.scrollIntoView({ block: "nearest", inline: "center", behavior: "instant" });
+    scrollToTop($("view-" + b.dataset.view));
+  }));
 
   /* ---------------- designer ---------------- */
   function renderScenarios() {
     const list = $("scenario-list");
+    // The offline demo names the scenarios it holds recordings of; a real workbench can run them all.
+    const recorded = config.recorded_scenarios;
     list.replaceChildren(...config.scenarios.map((item, index) => {
       const label = node("label", undefined, "scenario-option" + (index === 0 ? " on" : ""));
       const radio = document.createElement("input");
-      Object.assign(radio, { type: "radio", name: "scenario", value: item.id, checked: index === 0 });
+      Object.assign(radio, { type: "radio", name: "scenario", value: item.id, checked: index === 0,
+        disabled: Boolean(recorded) && !recorded.includes(item.id) });
+      if (radio.disabled) label.classList.add("unavailable");
       radio.addEventListener("change", () => {
         label.classList.add("on");
         list.querySelectorAll(".scenario-option").forEach((el) => el !== label && el.classList.remove("on"));
       });
       const text = node("span");
-      text.append(node("span", item.category, "sc-cat"), node("span", item.title, "sc-name"), node("span", item.description, "sc-desc"));
+      text.append(node("span", item.category + (radio.disabled ? " · run locally" : recorded ? " · recorded here" : ""), "sc-cat"), node("span", item.title, "sc-name"), node("span", item.description, "sc-desc"));
       label.append(radio, text); return label;
     }));
+    if (recorded) lockRecordedSettings();
+  }
+  function lockRecordedSettings() {
+    // Show the choices the recordings were made with, and let none of them look adjustable.
+    $("compare").checked = false; $("mod-audio").checked = true; $("consent-audio").checked = true;
+    $("designer-form").querySelectorAll("input:not([name=scenario])").forEach((input) => { input.disabled = true; });
+    $("designer-note").hidden = false;
+    $("start").textContent = "Play this recording";
   }
   function designerSettings() {
     const form = new FormData($("designer-form"));
@@ -99,6 +126,12 @@
       selected = run.id;
       await refresh(); await showRun(run.id);
       showView("dashboard");
+      if (config.recorded_scenarios) {
+        playback.seek(0);
+        if (!playback.playing) playback.toggle();
+      }
+      $("dash-title").focus({ preventScroll: true });
+      scrollToTop($("view-dashboard"));
     } catch (exc) { error(exc.message); }
     finally { busy = false; updateStart(); }
   });
@@ -119,10 +152,28 @@
     }
     renderHistory();
   }
+  const recordingButtons = document.querySelectorAll("[data-recording]");
+  recordingButtons.forEach((b) => b.addEventListener("click", async () => {
+    const run = runs.find((r) => r.settings.scenario === b.dataset.recording);
+    if (!run || run.id === selected) return;
+    const resume = playback.playing;
+    try {
+      await showRun(run.id);
+      if (resume && !playback.playing) playback.toggle();
+    } catch (exc) { error(exc.message); }
+  }));
+  function renderRecording() {
+    if (!recordingButtons.length) return;
+    recordingButtons.forEach((b) => {
+      b.disabled = false;
+      b.setAttribute("aria-pressed", String(b.dataset.recording === timeline.session.scenario));
+    });
+    $("recording-outcome").textContent = plain.outcome(timeline);
+  }
   async function loadTimeline(id) {
     const firstLoad = !timeline;
     timeline = await api(`/api/runs/${id}/timeline`);
-    buildCharts(); buildEvidence(); playback.reset(); updateStudioFromTimeline();
+    buildCharts(); buildEvidence(); playback.reset(); updateStudioFromTimeline(); renderRecording();
     $("dash-empty").hidden = false; $("dash-body").hidden = true;
     if (timeline.windows.length) { $("dash-empty").hidden = true; $("dash-body").hidden = false; }
     $("scrub").disabled = false;
@@ -134,7 +185,7 @@
   /* ---------------- playback ---------------- */
   const playback = {
     playing: false, speed: 1, t: 0, startWall: 0, duration: 360,
-    reset() { this.playing = false; this.t = 0; $("play").textContent = "▶ Play"; $("play").disabled = !timeline; this.updateClock(); },
+    reset() { this.playing = false; this.t = 0; synth.stop(); $("play").textContent = "▶ Play"; $("play").disabled = !timeline; this.updateClock(); },
     toggle() {
       if (!timeline) return;
       this.playing = !this.playing;
@@ -160,8 +211,16 @@
   function makeChart(fig, key) {
     const canvas = document.createElement("canvas");
     canvas.width = 640; canvas.height = 260;
-    fig.appendChild(canvas);
-    const obj = { canvas, ctx: canvas.getContext("2d"), key, data: null, markers: [], hrv: null };
+    let axis = null;
+    if (raw) { fig.appendChild(canvas); }
+    else {
+      const plot = node("div", undefined, "plot"), scale = node("div", undefined, "scale"), times = node("div", undefined, "times");
+      axis = { high: node("span"), low: node("span"), end: node("span") };
+      scale.append(axis.high, axis.low); scale.setAttribute("aria-hidden", "true");
+      times.append(node("span", "00:00"), axis.end); times.setAttribute("aria-hidden", "true");
+      plot.append(scale, canvas, times); fig.appendChild(plot);
+    }
+    const obj = { canvas, axis, ctx: canvas.getContext("2d"), key, data: null, markers: [], hrv: null };
     canvas.addEventListener("pointerdown", (e) => {
       const rect = canvas.getBoundingClientRect();
       const f = (e.clientX - rect.left) / rect.width;
@@ -170,7 +229,8 @@
     charts[key] = obj; return obj;
   }
   function seriesFromWindows(key) {
-    return (timeline.windows || []).map((w) => [w.t_s, w[key]]).filter((p) => typeof p[1] === "number");
+    // A window without a value stays in the series as a gap: the line must not bridge missing evidence.
+    return (timeline.windows || []).map((w) => [w.t_s, w[key]]).filter((p) => !raw || typeof p[1] === "number");
   }
   function buildCharts() {
     if (!timeline) return;
@@ -183,20 +243,26 @@
     charts.resp.data = seriesFromWindows("resp_rate_bpm");
     charts.eda.data = seriesFromWindows("scl_us");
     charts.motion.data = seriesFromWindows("motion_fraction");
-    charts.hrv.data = (timeline.hrv.series || []).filter((w) => typeof w.rmssd_ms === "number")
+    charts.hrv.data = (timeline.hrv.series || []).filter((w) => !raw || typeof w.rmssd_ms === "number")
       .map((w) => [(w.window_start_s + w.window_end_s) / 2, w.rmssd_ms]);
     charts.quality.data = timeline.evaluations.map((e) => [e.decision_time_us / 1e6, e.gate.every((g) => g === "PASS") || e.gate.length === 0 ? 1 : 0]);
     charts.feedback.data = timeline.feedback.events.map((e) => [e.time_us / 1e6, e.parameters.level]);
     charts.feedback.alt = timeline.feedback.events.map((e) => [e.time_us / 1e6, e.parameters.intensity]);
     for (const key in charts) {
       const c = charts[key];
-      const values = (c.data || []).map((p) => p[1]).concat((c.alt || []).map((p) => p[1]));
+      const values = (c.data || []).map((p) => p[1]).concat((c.alt || []).map((p) => p[1])).filter((v) => typeof v === "number");
       c.min = values.length ? Math.min(...values) : 0;
       c.max = values.length ? Math.max(...values) : 1;
       if (c.max - c.min < 1e-9) { c.max = c.min + 1; }
-      const span = c.max - c.min;
+      const span = c.max - c.min, low = c.min, high = c.max;
       c.min -= span * 0.08; c.max += span * 0.08;
-      c.__label = `${figLabel(key)}: ${values.length} points, range ${fmt(c.min, 2)} to ${fmt(c.max, 2)}. Time runs left to right across ${fmtTime(playback.duration)}.`;
+      c.__label = `${figLabel(key)}: ${values.length} points, range ${fmt(raw ? c.min : low, 2)} to ${fmt(raw ? c.max : high, 2)}. Time runs left to right across ${fmtTime(playback.duration)}.`;
+      if (c.axis) {
+        const digits = high - low >= 10 ? 0 : high - low >= 1 ? 1 : 2;
+        c.axis.high.textContent = key === "quality" ? "good" : fmt(high, digits);
+        c.axis.low.textContent = key === "quality" ? "poor" : fmt(low, digits);
+        c.axis.end.textContent = fmtTime(playback.duration);
+      }
       c.canvas.setAttribute("aria-label", c.__label);
       c.canvas.setAttribute("role", "img");
     }
@@ -243,12 +309,17 @@
     const drawLine = (data, color, width) => {
       if (!data || !data.length) return;
       g.strokeStyle = color; g.lineWidth = width; g.beginPath();
-      data.forEach((p, i) => { const [x, y] = toXY(p[0], p[1]); i ? g.lineTo(x, y) : g.moveTo(x, y); });
+      let pen = false;
+      data.forEach((p) => {
+        if (typeof p[1] !== "number") { pen = false; return; }
+        const [x, y] = toXY(p[0], p[1]); pen ? g.lineTo(x, y) : g.moveTo(x, y); pen = true;
+      });
       g.stroke();
     };
     if (c === charts.quality) {
       (c.data || []).forEach((p) => {
-        const [x, y] = toXY(p[0], p[1]);
+        // A poor check is a short red bar, tall enough to see: height, not color alone, tells them apart.
+        const [x, y] = toXY(p[0], raw ? p[1] : Math.max(p[1], 0.3));
         g.fillStyle = p[1] > 0.5 ? "rgba(127,191,122,0.9)" : "rgba(217,115,110,0.85)";
         g.fillRect(x - 1.5, y, 3, h - y - 8);
       });
@@ -445,6 +516,15 @@
         ["feedback", point.audible ? "active" : "held"],
         ["quality gate", ev ? (ev.gate.length && ev.gate[0] !== "PASS" ? ev.gate.join(", ") : "pass") : "—"]);
     }
+    if (!raw) {
+      const said = ev ? plain.evaluation(ev) : { title: "Learning the resting baseline", text: "No checks yet in this session." };
+      const line = $("now-plain");
+      if (line.dataset.said !== said.title + said.text) {
+        line.dataset.said = said.title + said.text;
+        line.replaceChildren(node("b", said.title), node("span", said.text));
+      }
+      line.hidden = false;
+    }
     $("now-readout").replaceChildren(...rows.flatMap(([k, v]) => [node("dt", k), node("dd", String(v))]));
     renderEventFeed();
     renderMapReadout(point);
@@ -462,13 +542,23 @@
     const items = [];
     for (const d of timeline.decisions) {
       const ts = d.decision_time_us / 1e6;
-      if (ts <= t) items.push({ t: ts, cls: d.action === "HOLD_QUALITY" ? "hold" : "", text: `${d.action} — ${d.why ? d.why.split(";")[0] : ""}` });
+      if (ts <= t) items.push({ t: ts, cls: d.action === "HOLD_QUALITY" ? "hold" : "", text: raw ? `${d.action} — ${d.why ? d.why.split(";")[0] : ""}` : plain.decision(d).title });
+    }
+    if (!raw) {
+      // One line where each run of holds begins; the Evidence view lists every one.
+      timeline.evaluations.forEach((e, i) => {
+        const ts = e.decision_time_us / 1e6, before = timeline.evaluations[i - 1];
+        if (/^HOLD_/.test(e.action || "") && ts <= t && !(before && before.action === e.action)) {
+          items.push({ t: ts, cls: "hold", text: plain.evaluation(e).title });
+        }
+      });
     }
     for (const cue of timeline.cues) {
       const ts = (cue.command_time_us || 0) / 1e6;
-      if (ts <= t) items.push({ t: ts, cls: "cue", text: `cue ${cue.cue_index} · ${cue.stage}` });
+      if (ts <= t) items.push({ t: ts, cls: "cue", text: raw ? `cue ${cue.cue_index} · ${cue.stage}` : `Breathing cue ${cue.cue_index + 1}: ${plain.stage(cue.stage)}` });
     }
     items.sort((a, b) => a.t - b.t);
+    if (!raw && !items.length) items.push({ t: 0, cls: "", text: "Nothing yet. Decisions appear here as the session plays." });
     const key = JSON.stringify(items.slice(-8));
     if (key === feedKey) return;
     feedKey = key;
@@ -505,8 +595,12 @@
     if (currentView !== "evidence" || !timeline) return;
     openDecisionWhenReady = false;
     const list = $("evidence-list");
-    const button = list.querySelector("button[data-decision]") || list.querySelector("button");
-    if (button) button.click();
+    const button = list.querySelector("button[data-decision]") || list.querySelector("button[data-hold]") || list.querySelector("button");
+    if (!button) return;
+    const group = button.closest("details");
+    if (group) group.open = true;
+    button.click();
+    if (!raw) scrollToTop($("view-evidence"));
   }
   $("view-evidence").addEventListener("circle:inspect-decision", () => {
     openDecisionWhenReady = true;
@@ -519,25 +613,61 @@
     timeline.decisions.forEach((d) => entries.push({ kind: d.action, t: d.decision_time_us / 1e6, decision: d }));
     timeline.evaluations.forEach((e) => entries.push({ kind: "eval · " + e.state_after, t: e.decision_time_us / 1e6, evaluation: e }));
     entries.sort((a, b) => a.t - b.t);
-    list.replaceChildren(...entries.map((entry) => {
+    const row = (entry) => {
       const li = node("li");
       const btn = node("button");
+      btn.type = "button";
       if (entry.decision) btn.dataset.decision = "";
+      if (entry.evaluation && /^HOLD_/.test(entry.evaluation.action || "")) btn.dataset.hold = "";
+      if (!raw) btn.append(node("span", (entry.decision ? plain.decision(entry.decision) : plain.evaluation(entry.evaluation)).title, "ev-plain"),
+        node("span", fmtTime(entry.t), "ev-t"));
+      else
       btn.append(node("span", entry.kind, "ev-kind"), node("span", fmtTime(entry.t), "ev-t"));
-      btn.addEventListener("click", () => {
+      btn.addEventListener("click", (event) => {
         openDecisionWhenReady = false;
         list.querySelectorAll("button").forEach((b) => b.setAttribute("aria-current", "false"));
         btn.setAttribute("aria-current", "true");
         renderEvidenceDetail(entry);
+        // Stacked on a phone, the detail sits below the list: bring a visitor's own choice into sight.
+        if (!raw && event.isTrusted && window.matchMedia("(max-width: 980px)").matches) scrollToTop($("evidence-detail-wrap"));
       });
       li.appendChild(btn); return li;
-    }));
-    $("evidence-detail").replaceChildren(node("p", "Choose an event on the left.", "quiet"));
+    };
+    if (raw) { list.replaceChildren(...entries.map(row)); }
+    else {
+      // Neighbouring checks with the same outcome fold into one line; a decision always stands alone.
+      const groups = [];
+      entries.forEach((entry) => {
+        // The check that made a decision is shown inside that decision, not twice.
+        if (entry.evaluation && entry.evaluation.decision_id) return;
+        const title = entry.decision ? null : plain.evaluation(entry.evaluation).title;
+        const last = groups[groups.length - 1];
+        if (title && last && last.title === title) last.entries.push(entry);
+        else groups.push({ title, entries: [entry] });
+      });
+      list.replaceChildren(...groups.map((group) => {
+        if (group.entries.length === 1) return row(group.entries[0]);
+        const li = node("li"), details = node("details"), summary = node("summary"), inner = node("ol");
+        const from = fmtTime(group.entries[0].t), to = fmtTime(group.entries[group.entries.length - 1].t);
+        summary.append(node("span", `${group.title} · ${group.entries.length} checks`, "ev-plain"), node("span", `${from}–${to}`, "ev-t"));
+        if (/^Held/.test(group.title)) summary.classList.add("held");
+        inner.append(...group.entries.map(row));
+        details.append(summary, inner); li.append(details); return li;
+      }));
+    }
+    $("evidence-detail").replaceChildren(node("p", raw ? "Choose an event on the left." : "Choose a check or decision from the list.", "quiet"));
     if (openDecisionWhenReady) openFirstDecision();
   }
   function renderEvidenceDetail(entry) {
     const el = $("evidence-detail");
     el.replaceChildren();
+    if (!raw) {
+      const made = entry.decision && timeline.evaluations.find((e) => e.decision_id === entry.decision.decision_id);
+      const said = entry.evaluation || made ? plain.evaluation(entry.evaluation || made) : plain.decision(entry.decision);
+      const box = node("div", undefined, "said");
+      box.append(node("b", said.title), node("p", said.text));
+      el.append(box, node("h3", "The exact record"));
+    }
     if (entry.decision) {
       const d = entry.decision;
       const why = node("p", d.why || "", "why");
@@ -550,6 +680,8 @@
         el.append(node("h3", "Execution evidence"));
         el.append(dl(d.execution_chain.map((link) => [`cue ${link.cue_index}`, `${link.stage}${link.onset ? " · onset Δ " + fmt((link.electrical_onset.device_time_us - link.command.device_time_us) / 1e6, 3) + " s" : ""}`])));
       }
+      const made = raw ? null : timeline.evaluations.find((e) => e.decision_id && e.decision_id === d.decision_id);
+      if (made) { el.append(node("h3", "Measurements available")); el.append(dl(Object.entries(made.features).slice(0, 14).map(([k, v]) => [k, fmt(Number(v), 3)]))); }
     } else {
       const e = entry.evaluation;
       const ev = timeline.feedback.events.find((f) => f.time_us === e.decision_time_us);
@@ -639,6 +771,6 @@
   }
   const hashView = location.hash.match(/^#view-(\w+)$/);
   if (hashView && views.includes(hashView[1])) showView(hashView[1]);
-  else if (hear) showView("dashboard");
+  else if (hear) showView("dashboard", { keepUrl: true });
   poll();
 })();

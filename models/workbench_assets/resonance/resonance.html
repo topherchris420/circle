@@ -11,6 +11,7 @@
   <script src="/resonance/synth.js" defer></script>
   <script src="/resonance/visual.js" defer></script>
   <script src="/resonance/phantom.js" defer></script>
+  <script src="/resonance/plain-language.js" defer></script>
   <script src="/resonance.js" defer></script>
 </head>
 <body data-reduced-motion="false">
@@ -55,6 +56,7 @@
           </ol>
         </div>
         <form id="designer-form">
+          <p id="designer-note" class="notice" hidden></p>
           <div class="designer-grid">
             <section class="panel" aria-labelledby="d-scenario">
               <h2 id="d-scenario"><span class="step-n">1</span> Scenario &amp; source</h2>
@@ -116,7 +118,7 @@
       <section id="view-dashboard" class="view" aria-labelledby="dash-title" hidden>
         <div class="view-head">
           <div><p class="eyebrow">UNIFIED PHYSIOLOGICAL DASHBOARD</p>
-            <h1 id="dash-title">Follow the session</h1>
+            <h1 id="dash-title" tabindex="-1">Follow the session</h1>
             <p class="lead" id="dash-meta">Synchronized timelines from the session’s recorded evidence. Every trace names its source.</p></div>
           <div class="session-chips" id="dash-chips"></div>
         </div>
@@ -148,6 +150,7 @@
           <div class="dash-side">
             <section class="panel" aria-labelledby="now-title">
               <h2 id="now-title">Now</h2>
+              <p id="now-plain" class="now-plain" hidden></p>
               <dl id="now-readout" class="readout mono"></dl>
             </section>
             <section class="panel" aria-labelledby="events-title">

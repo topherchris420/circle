@@ -4,21 +4,28 @@
 (function () {
   "use strict";
   const data = window.CIRCLE_DEMO;
-  const json = (value) => new Response(JSON.stringify(value), {"content-type": "application/json"});
+  const json = (value, status) => new Response(JSON.stringify(value), {status: status || 200, headers: {"content-type": "application/json"}});
+  const recordings = [{run: data.runs[0], timeline: data.timeline}, window.CIRCLE_DEMO_LOOSE_SENSOR];
+  const byId = (path) => recordings.find((r) => path.includes(r.run.id));
+  const missing = () => Promise.resolve(json({"error": "That session is not recorded in this demo. Run CIRCLE locally to create it."}, 404));
   window.fetch = function (url, options) {
     const path = String(url);
     const suffix = (p) => path === p || path.endsWith(p) || path.split("?")[0] === p;
     if (options && options.method === "POST") {
-      if (suffix("/api/runs")) { return Promise.resolve(json(data.runs[0])); }
+      if (suffix("/api/runs")) {
+        // Only what was recorded can be played; anything else is refused, never substituted.
+        const scenario = JSON.parse(options.body).scenario;
+        const found = recordings.find((r) => r.run.settings.scenario === scenario);
+        return found ? Promise.resolve(json(found.run)) : missing();
+      }
       if (/\/consent$/.test(path)) { return Promise.resolve(json({"state": "EXECUTED"})); }
       if (/\/revoke$/.test(path)) { return Promise.resolve(json({"state": "REVOKED"})); }
-      if (/\/cancel$/.test(path)) { return Promise.resolve(json(data.runs[0])); }
     }
     if (suffix("/api/config")) { return Promise.resolve(json(data.config)); }
-    if (suffix("/api/runs")) { return Promise.resolve(json(data.runs)); }
-    if (/\/timeline$/.test(path)) { return Promise.resolve(json(data.timeline)); }
-    if (/\/api\/runs\/[0-9a-f]{32}$/.test(path)) {
-      return Promise.resolve(json(data.runs[0]));
+    if (suffix("/api/runs")) { return Promise.resolve(json(recordings.map((r) => r.run))); }
+    if (/\/api\/runs\/[0-9a-f]{32}(\/timeline)?$/.test(path)) {
+      const found = byId(path);
+      return found ? Promise.resolve(json(/timeline$/.test(path) ? found.timeline : found.run)) : missing();
     }
     if (suffix("/api/phantom")) {
       return Promise.resolve(new Response(JSON.stringify({"error": "offline demo"}), {"status": 404}));

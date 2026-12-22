@@ -9,9 +9,11 @@ import shutil
 import subprocess
 import unittest
 
+from models.physiology.controller import GATE_REASONS
+
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "models" / "workbench_assets" / "resonance"
-FILES = ["resonance.html", "resonance.css", "resonance.js", "audio-engine.js", "synth.js", "visual.js", "phantom.js"]
+FILES = ["resonance.html", "resonance.css", "resonance.js", "audio-engine.js", "synth.js", "visual.js", "phantom.js", "plain-language.js"]
 
 
 class AssetStructureTest(unittest.TestCase):
@@ -69,6 +71,15 @@ class AudioEngineNodeTest(unittest.TestCase):
         for key in ("breathing_connected", "audio_responds", "consent_silences",
                     "visual_responds", "visual_refuses"):
             self.assertTrue(result[key], key)
+
+    @unittest.skipIf(shutil.which("node") is None, "node is not installed")
+    def test_every_controller_code_has_plain_words(self):
+        source = (ROOT / "models" / "physiology" / "controller.py").read_text(encoding="utf-8")
+        actions = sorted(set(re.findall(r'"((?:START|STOP|HOLD)_[A-Z_]+)"', source)))
+        self.assertGreaterEqual(len(actions), 7)
+        codes = json.dumps({"gates": list(GATE_REASONS), "actions": actions})
+        subprocess.run(["node", str(ROOT / "tests" / "js" / "plain_language_harness.js"), codes],
+                       capture_output=True, text=True, timeout=60, check=True)
 
     @unittest.skipIf(shutil.which("node") is None, "node is not installed")
     def test_scheduling_engine_properties(self):
