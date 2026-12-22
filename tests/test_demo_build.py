@@ -119,6 +119,20 @@ class DemoBuildTest(unittest.TestCase):
         self.assertEqual(clean["config"]["recorded_scenarios"], ["clean", "poor_contact"])
         self.assertNotIn("demo-recording-loose-sensor.js", (self.directory / "index.html").read_text(encoding="utf-8"))
 
+    @unittest.skipIf(shutil.which("node") is None, "node is not installed")
+    def test_revoking_audio_consent_shows_as_revoked_on_reload(self):
+        # The workbench reloads the timeline after a revoke; the shim must serve the revoked state.
+        harness = Path(__file__).resolve().parent / "js" / "demo_shim_consent_harness.js"
+        result = subprocess.run(["node", str(harness), str(self.directory)],
+                                capture_output=True, text=True, timeout=60)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout), {"ok": True})
+
+    def test_committed_demo_shim_matches_the_builder(self):
+        committed = Path(__file__).resolve().parents[1] / "demo" / "demo-shim.js"
+        self.assertEqual(committed.read_text(encoding="utf-8"),
+                         (self.directory / "demo-shim.js").read_text(encoding="utf-8"))
+
     def test_no_external_network_targets(self):
         for name in ("demo-recording-loose-sensor.js", "plain-language.js", "demo-shim.js", "resonance.js", "demo-data.js", "site.js", "site.css"):
             text = (self.directory / name).read_text(encoding="utf-8")
