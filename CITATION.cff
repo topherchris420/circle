@@ -9,6 +9,8 @@ authors:
 repository-code: "https://github.com/topherchris420/circle"
 url: "https://topherchris420.github.io/circle/"
 license: MIT
+version: "0.1.0"
+date-released: "2026-12-24"
 abstract: >-
   CIRCLE is a simulation-based research workbench. It turns simulated
   physiological signals (PPG, EDA, IMU) into quality-gated decisions,
