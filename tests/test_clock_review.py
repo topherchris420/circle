@@ -1,5 +1,6 @@
 """Engineering fixtures only. No sensor, actuator or person is involved."""
 
+import base64
 import contextlib
 import hashlib
 import io
@@ -104,10 +105,31 @@ class ClockReviewTest(unittest.TestCase):
             self.assertEqual(main(replay), 0)
             self.assertEqual(main([*replay, "--max-missing-ticks", "0"]), 1)
             self.assertEqual(main(["--demo", "steady", *replay[2:]]), 2)
-            for name in ("input.csv", "details.json", "receipt.json"):
+            for name in ("input.csv", "details.json", "receipt.json", "index.html"):
                 path = directory / name
                 old = path.read_bytes()
                 path.write_bytes(old + b" ")
                 self.assertEqual(main(replay), 2)
                 self.assertEqual(path.read_bytes(), old + b" ")
                 path.write_bytes(old)
+
+    def test_explorer_displays_relative_times_and_preserves_gap_at_window_start(self):
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
+            out = Path(tmp) / "run"
+            self.assertEqual(main(["--demo", "drift", "--subject", "build-1", "--out", str(out)]), 0)
+            page = (out / "index.html").read_text(encoding="utf-8")
+            self.assertIn("default-src 'none'", page)
+            self.assertIn("connect-src 'none'", page)
+            for name in ("style", "script"):
+                block = page.split(f"<{name}>", 1)[1].split(f"</{name}>", 1)[0]
+                digest = base64.b64encode(hashlib.sha256(block.encode()).digest()).decode()
+                self.assertIn(f"{name}-src 'sha256-{digest}'", page)
+            payload = page.split("const { receipt, windows, traces } = ", 1)[1].split(";", 1)[0]
+            data = json.loads(payload)
+            self.assertEqual(data["receipt"], json.loads((out / "receipt.json").read_bytes()))
+            self.assertEqual(data["windows"], json.loads((out / "details.json").read_bytes())["windows"])
+            self.assertEqual([row[0][0] for row in data["traces"]], [0, 0, 0])
+            self.assertEqual(sum(len(row) for row in data["traces"]), 192)
+            self.assertEqual(sum(row[0][2] for row in data["traces"]), 1)
+            self.assertIn('id="flagged"', page)
+            self.assertIn('id="csv"', page)

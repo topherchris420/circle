@@ -25,6 +25,19 @@ nominal period. The first adds 1 µs per tick. The second adds 12 µs and drops
 one row across a window boundary. Inspect the range in each window of
 `details.json` to see whether it contains the planted 100 or 1,200 ppm.
 
+Open `outputs/drift/index.html` in a browser. Select a window to see
+the timing of receipts and probes relative to the first receipt and
+nominal tick period. Gap markers include ticks lost between windows.
+Try a drift limit of 1,400 ppm and allow one missing tick to see which
+constraint held the build. **Save windows CSV** exports every window,
+including ones hidden by the filter.
+
+The demo starts at 500 ppm and zero missing ticks. For your own input,
+the explorer starts with blank limits. These controls explore possible
+budgets independently of the command line. They never rewrite the
+receipt or change the original exit code. Keep the HTML and exports
+private because they contain information derived from the capture.
+
 ## Check your own trace
 
 Export one **monotonic, unwrapped** counter stream covering one nominal period
@@ -82,10 +95,10 @@ failed measurements. Exit 2 indicates invalid input or an output error. Always
 use a fresh output directory and check the process status. A failed write can
 leave an incomplete directory. The receipt is written last.
 
-The private output contains the exact `input.csv`, per-window `details.json`
-and a compact `receipt.json` for the R.A.I.N. ATLAS release review. The
-receipt identifies the build, settings, origin and SHA-256 digests of both
-files. A caller-supplied trace is labeled `provided`, with no assumption of
+The private output contains the exact `input.csv`, per-window `details.json`,
+offline `index.html` and a compact `receipt.json` for R.A.I.N. ATLAS. The
+receipt identifies the build, settings, origin and SHA-256 digests of the
+input and diagnostics. A caller-supplied trace is labeled `provided`, with no assumption of
 physical provenance. Keep the input private. Hashes alone cannot authenticate
 the device or the operator.
 
@@ -97,7 +110,7 @@ python tools/check_clock.py --input capture.csv --tick-us 10000 --tolerance-ppm 
   --subject build-17 --verify outputs/build-17 --max-drift-ppm 500 --max-missing-ticks 0
 ```
 
-Replay recomputes every window and compares all three files byte for byte.
+Replay recomputes every window and compares all four files byte for byte.
 Any difference returns 2. Matching data still returns 1 if the bounds are
 unresolved or over budget. Keep the acceptance limits separately with your
 test plan. They do not change the measurements or appear in the receipt.

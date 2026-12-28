@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from models.acquisition.clock_report import render
 from models.acquisition.clock_review import MAX_BYTES, measure, sample_trace
 
 
@@ -64,7 +65,9 @@ def main(argv: list[str] | None = None) -> int:
             "input_sha256": _digest(raw), "details_sha256": _digest(details),
             "settings": result["settings"], "metrics": metrics,
         }
-        files = (("input.csv", raw), ("details.json", details), ("receipt.json", _dump(receipt)))
+        report = render(raw, result["windows"], receipt)
+        files = (("input.csv", raw), ("details.json", details), ("index.html", report),
+                 ("receipt.json", _dump(receipt)))
         if args.verify is not None:
             for name, expected in files:
                 path = args.verify / name
@@ -73,12 +76,13 @@ def main(argv: list[str] | None = None) -> int:
                 with path.open("rb") as handle:
                     if handle.read(len(expected) + 1) != expected:
                         raise ValueError(f"{name} differs from recomputed evidence")
-            print("Replay matched input, diagnostics and receipt.")
+            print("Replay matched input, diagnostics, receipt and interactive report.")
         else:
             args.out.mkdir(mode=0o700, parents=True, exist_ok=False)
             for name, data in files:
                 with (args.out / name).open("xb") as handle:
                     handle.write(data)
+            print(f"Private timing explorer: {args.out / 'index.html'}")
         drift = metrics["worst_abs_drift_ppm"]
         print(f"{args.subject} ({receipt['origin']}) | {metrics['receipts']} receipts | "
               f"missing ticks: {metrics['missing_ticks']} | "
