@@ -9,6 +9,7 @@ supplies the sources that are not the twin:
   live        IngestingSource (a device's deliveries into the loop) and pump()
   simulator   SimulatedLink: deterministic link faults over any source
   recorded    RecordedSource: an exported evidence bundle as a source
+  clock_review   offline timing bounds and gap counts on a counter trace
   records     session records for an acquisition the input contract refused
 
 Nothing here imports the twin or its scoring. Hardware-specific adapters (for

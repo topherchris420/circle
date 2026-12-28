@@ -125,6 +125,8 @@
         "tests/test_closed_loop_boundary.py",
         "tests/test_acquisition_ingest.py",
         "tests/test_acquisition_clock.py",
+        "tests/test_clock_review.py",
+        "python tools/check_clock.py",
         "python tools/run_acquisition_demo.py"
       ],
       "not_claimed": [
