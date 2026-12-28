@@ -46,6 +46,7 @@ CIRCLE's ambition is an instrument that can explain what it observed, account fo
 
 - **Researchers:** Design experiments, compare active and sham conditions, and challenge the evidence through independent software replay.
 - **Engineers:** Investigate signal quality, controller decisions, and deliberate failure handling before attempting physical-device integration.
+- **Device QA teams** can [check a clock trace](docs/clock-review.md) for missing ticks and drift limits. Try the offline fixtures or supply a CSV of device counters and host times. Open the resulting `index.html` to inspect each window and test a different budget.
 - **Creative technologists:** Explore how recorded physiological rhythms become adaptive sound and responsive visuals, with every mapping inspectable.
 - **Curious visitors:** Experience the simulation workbench, or explore real phone-camera recordings and quality-gated feedback decisions.
 
