@@ -1,15 +1,15 @@
-# CIRCLE
-
 <div align="center">
 
-<h2>A human state is never one signal.</h2>
+<h1>CIRCLE</h1>
+
+<p><strong>A human state is never one signal.</strong></p>
 
 <p>
 Follow simulated physiological signals as they change the sound and visuals. Open the decision trace to see which signals drove each change.
 </p>
 
 <p>
-<a href="https://topherchris420.github.io/circle/workbench.html"><strong>Experience the demo</strong></a>
+<a href="https://topherchris420.github.io/circle/workbench.html"><strong>Experience the demo (no install)</strong></a>
 &nbsp; · &nbsp;
 <a href="#quick-start"><strong>Run locally</strong></a>
 &nbsp; · &nbsp;
