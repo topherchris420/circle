@@ -222,3 +222,6 @@ button.secondary:hover:not(:disabled) { border-color: var(--teal-dim); }
 @media (prefers-reduced-motion: reduce) {
   * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
+
+/* Keep content visible on short, wider viewports. */
+@media (min-width: 641px) and (max-height: 480px) { .masthead { position: static; } }
